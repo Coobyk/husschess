@@ -1,33 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Chess } from "chess.js";
-import {
-    BarChart3,
-    BookOpen,
-    ChevronFirst,
-    ChevronLast,
-    ChevronLeft,
-    ChevronRight,
-    Clipboard,
-    Cpu,
-    Download,
-    ExternalLink,
-    FlipVertical2,
-    Github,
-    ListOrdered,
-    Loader2,
-    Pause,
-    Play,
-    Settings as SettingsIcon,
-    Sparkles,
-    Upload,
-    X
-} from "lucide-react";
+import { ExternalLink, Loader2 } from "lucide-react";
 import type { Color, EngineLine, GameData, GameReport, GameMove, PositionEval, Settings } from "./types";
 import {
     START_FEN,
     buildPgn,
     capturedList,
-    formatEval,
     gameFromPgn,
     getOpeningForGame,
     lookupOpening,
@@ -39,15 +17,12 @@ import { buildReport, positionKey } from "./lib/analysis";
 import { RemoteEngine, type EngineInfo } from "./lib/engine";
 import { playSound } from "./lib/sound";
 import { EXAMPLE_GAMES } from "./data/examples";
-import { Board } from "./components/Board";
-import { EvalBar } from "./components/EvalBar";
-import { EnginePanel } from "./components/EnginePanel";
-import { MoveList } from "./components/MoveList";
-import { ReportPanel } from "./components/ReportPanel";
-import { ExplorerPanel } from "./components/ExplorerPanel";
+import { BoardArea } from "./components/BoardArea";
+import { AnalysisPanel, type PanelTab, type ReviewProgress } from "./components/AnalysisPanel";
+import { ChesscomHeader } from "./components/ChesscomHeader";
+import { LichessHeader } from "./components/LichessHeader";
 import { ImportDialog } from "./components/ImportDialog";
 import { SettingsDialog } from "./components/SettingsDialog";
-import { PlayerBar } from "./components/PlayerBar";
 
 const SETTINGS_KEY = "husschess:settings:v2";
 const LEGACY_SETTINGS_KEY = "husschess:settings:v1";
@@ -89,14 +64,6 @@ function loadInitialGame(): GameData {
         // fall through to example
     }
     return gameFromPgn(EXAMPLE_GAMES[0].pgn, "example");
-}
-
-type PanelTab = "engine" | "report" | "moves" | "explorer";
-
-interface ReviewProgress {
-    done: number;
-    total: number;
-    lastEval?: EngineLine | null;
 }
 
 export default function App() {
@@ -540,6 +507,7 @@ export default function App() {
         const key = color === "w" ? "White" : "Black";
         const eloKey = color === "w" ? "WhiteElo" : "BlackElo";
         return {
+            color,
             name: game.headers[key] || (color === "w" ? "White" : "Black"),
             rating: game.headers[eloKey] || undefined,
             captured: color === "w" ? captured.b : captured.w,
@@ -569,7 +537,7 @@ export default function App() {
             const found = lookupOpening(currentFen)!;
             return `${found.eco} · ${found.name}`;
         }
-        return getOpeningForGame(game);
+        return getOpeningForGame(game) ?? "Starting position";
     }, [currentFen, game]);
 
     const classificationMark = useMemo(() => {
@@ -591,264 +559,103 @@ export default function App() {
 
     const progressPct = reviewProgress && reviewProgress.total > 0 ? Math.round((reviewProgress.done / reviewProgress.total) * 100) : 0;
     const isLichess = settings.ui === "lichess";
+    const gameLabel = game.headers.Event && game.headers.Event !== "Husschess Analysis" ? game.headers.Event : "Position analysis";
 
     return (
         <div className={`app ui-${settings.ui}`}>
-            <header className="topbar">
-                <div className="topbar-inner">
-                    <div className="brand">
-                        <span className={`brand-logo ${isLichess ? "brand-logo-lichess" : "brand-logo-chesscom"}`}>
-                            <img src={isLichess ? "/pieces/bN.svg" : "/pieces/wN.svg"} alt="" />
-                        </span>
-                        <span className="brand-text">
-                            <span className="brand-name">Husschess</span>
-                            <span className="brand-sub">Analysis</span>
-                        </span>
-                    </div>
+            {isLichess ? (
+                <LichessHeader
+                    panelTab={panelTab}
+                    onSelectTab={setPanelTab}
+                    onOpenImport={() => setImportOpen(true)}
+                    onOpenSettings={() => setSettingsOpen(true)}
+                    onSwitchUi={() => updateSettings({ ui: "chesscom" })}
+                />
+            ) : (
+                <ChesscomHeader
+                    panelTab={panelTab}
+                    onSelectTab={setPanelTab}
+                    onOpenImport={() => setImportOpen(true)}
+                    onOpenSettings={() => setSettingsOpen(true)}
+                    onSwitchUi={() => updateSettings({ ui: "lichess" })}
+                    gameLabel={gameLabel}
+                />
+            )}
 
-                    <div className="topbar-actions">
-                        <div className="ui-switch" role="group" aria-label="Interface style">
-                            <button
-                                type="button"
-                                className={settings.ui === "chesscom" ? "active" : ""}
-                                onClick={() => updateSettings({ ui: "chesscom" })}
-                                title="Switch to Chess.com-style interface"
-                            >
-                                Chess.com
-                            </button>
-                            <button
-                                type="button"
-                                className={settings.ui === "lichess" ? "active" : ""}
-                                onClick={() => updateSettings({ ui: "lichess" })}
-                                title="Switch to Lichess-style interface"
-                            >
-                                Lichess
-                            </button>
-                        </div>
-                        <button type="button" className="btn btn-primary btn-sm" onClick={() => setImportOpen(true)}>
-                            <Upload size={15} /> <span>Import</span>
-                        </button>
-                        <button type="button" className="icon-btn topbar-icon" onClick={() => setSettingsOpen(true)} title="Settings" aria-label="Settings">
-                            <SettingsIcon size={19} />
-                        </button>
-                        <a className="icon-btn topbar-icon" href="https://github.com/Coobyk/husschess" target="_blank" rel="noreferrer noopener" title="Source on GitHub" aria-label="GitHub repository">
-                            <Github size={19} />
-                        </a>
-                    </div>
-                </div>
-            </header>
+            <main className={isLichess ? "li-main" : "cc-main"}>
+                <div className={isLichess ? "li-layout" : "cc-layout"}>
+                    <BoardArea
+                        variant={isLichess ? "lichess" : "chesscom"}
+                        fen={currentFen}
+                        orientation={orientation}
+                        lastMove={lastMove}
+                        bestArrow={bestArrow}
+                        classificationMark={classificationMark}
+                        showCoords={settings.showCoords}
+                        showLegal={settings.showLegal}
+                        animation={settings.animation}
+                        onMove={appendMove}
+                        onPieceSound={(kind) => playSound(kind, settings.sound)}
+                        evalType={evalType}
+                        evalScore={evalScore}
+                        topPlayer={topPlayer}
+                        bottomPlayer={bottomPlayer}
+                        turn={turn}
+                        inCheck={inCheck}
+                        ply={ply}
+                        totalMoves={game.moves.length}
+                        autoReplay={autoReplay}
+                        onFirst={() => goToPly(0)}
+                        onPrev={() => goToPly(ply - 1)}
+                        onNext={() => goToPly(ply + 1)}
+                        onLast={() => goToPly(game.moves.length)}
+                        onToggleReplay={() => {
+                            if (autoReplay) {
+                                setAutoReplay(false);
+                            } else {
+                                if (ply >= game.moves.length) setPly(0);
+                                setAutoReplay(true);
+                            }
+                        }}
+                        onFlip={() => setOrientation((o) => (o === "w" ? "b" : "w"))}
+                        onCopyFen={copyFen}
+                        onDownloadPgn={downloadPgn}
+                        onImport={() => setImportOpen(true)}
+                    />
 
-            <main className="main-container">
-                <div className="analysis-layout">
-                    <section className="board-column">
-                        <PlayerBar
-                            name={topPlayer.name}
-                            rating={topPlayer.rating}
-                            color={topColor}
-                            captured={topPlayer.captured}
-                            materialAdvantage={topPlayer.advantage}
-                            isActive={turn === topColor}
-                        />
-                        <div className="board-row">
-                            <EvalBar type={evalType} whiteScore={evalScore} orientation={orientation} />
-                            <div className="board-shell">
-                                <Board
-                                    fen={currentFen}
-                                    orientation={orientation}
-                                    lastMove={lastMove}
-                                    onMove={appendMove}
-                                    bestArrow={bestArrow}
-                                    classificationMark={classificationMark}
-                                    showCoords={settings.showCoords}
-                                    showLegal={settings.showLegal}
-                                    animation={settings.animation}
-                                    onPieceSound={(kind) => playSound(kind, settings.sound)}
-                                />
-                            </div>
-                        </div>
-                        <PlayerBar
-                            name={bottomPlayer.name}
-                            rating={bottomPlayer.rating}
-                            color={bottomColor}
-                            captured={bottomPlayer.captured}
-                            materialAdvantage={bottomPlayer.advantage}
-                            isActive={turn === bottomColor}
-                            rightSlot={inCheck ? <span className="check-badge">Check</span> : null}
-                        />
-
-                        <div className="board-controls">
-                            <div className="controls-group">
-                                <button type="button" className="ctrl-btn" onClick={() => goToPly(0)} disabled={ply === 0} title="First move (Home)">
-                                    <ChevronFirst size={19} />
-                                </button>
-                                <button type="button" className="ctrl-btn" onClick={() => goToPly(ply - 1)} disabled={ply === 0} title="Previous move (←)">
-                                    <ChevronLeft size={19} />
-                                </button>
-                                <button type="button" className="ctrl-btn" onClick={() => goToPly(ply + 1)} disabled={ply >= game.moves.length} title="Next move (→)">
-                                    <ChevronRight size={19} />
-                                </button>
-                                <button type="button" className="ctrl-btn" onClick={() => goToPly(game.moves.length)} disabled={ply >= game.moves.length} title="Last move (End)">
-                                    <ChevronLast size={19} />
-                                </button>
-                                <button
-                                    type="button"
-                                    className={`ctrl-btn ${autoReplay ? "ctrl-btn-active" : ""}`}
-                                    onClick={() => {
-                                        if (autoReplay) {
-                                            setAutoReplay(false);
-                                        } else {
-                                            if (ply >= game.moves.length) setPly(0);
-                                            setAutoReplay(true);
-                                        }
-                                    }}
-                                    disabled={game.moves.length === 0}
-                                    title={autoReplay ? "Pause replay" : "Replay game"}
-                                >
-                                    {autoReplay ? <Pause size={18} /> : <Play size={18} />}
-                                </button>
-                                <span className="controls-divider" />
-                                <button type="button" className="ctrl-btn" onClick={() => setOrientation((o) => (o === "w" ? "b" : "w"))} title="Flip board (F)">
-                                    <FlipVertical2 size={18} />
-                                </button>
-                                <button type="button" className="ctrl-btn" onClick={copyFen} title="Copy FEN">
-                                    <Clipboard size={18} />
-                                </button>
-                                <button type="button" className="ctrl-btn" onClick={downloadPgn} title="Download PGN">
-                                    <Download size={18} />
-                                </button>
-                            </div>
-                            <div className="move-counter">
-                                {ply} / {game.moves.length}
-                            </div>
-                        </div>
-                    </section>
-
-                    <aside className="side-column">
-                        <div className="analysis-action-card">
-                            <div className="analysis-action-top">
-                                <div className="game-title-block">
-                                    <div className="game-title-line">
-                                        {game.headers.Event && game.headers.Event !== "Husschess Analysis" ? (
-                                            <span className="game-event" title={game.headers.Event}>
-                                                {game.headers.Event}
-                                            </span>
-                                        ) : (
-                                            <span className="game-event">Position analysis</span>
-                                        )}
-                                        {game.headers.Result && game.headers.Result !== "*" && (
-                                            <span className="result-chip">{game.headers.Result}</span>
-                                        )}
-                                    </div>
-                                    <div className="game-opening-line">
-                                        {openingName ? (
-                                            <>
-                                                <BookOpen size={13} /> <span>{openingName}</span>
-                                            </>
-                                        ) : (
-                                            <span className="muted">Custom position</span>
-                                        )}
-                                    </div>
-                                </div>
-                                <div className="analysis-action-buttons">
-                                    <select
-                                        className="depth-select"
-                                        value={settings.reviewDepth}
-                                        onChange={(e) => updateSettings({ reviewDepth: Number(e.target.value) })}
-                                        title="Review depth"
-                                        disabled={reviewRunning}
-                                    >
-                                        <option value={10}>Fast · 10</option>
-                                        <option value={12}>Quick · 12</option>
-                                        <option value={14}>Balanced · 14</option>
-                                        <option value={16}>Strong · 16</option>
-                                        <option value={18}>Deep · 18</option>
-                                    </select>
-                                    {reviewRunning ? (
-                                        <button type="button" className="btn btn-danger" onClick={cancelReview}>
-                                            <X size={16} /> Cancel
-                                        </button>
-                                    ) : (
-                                        <button
-                                            type="button"
-                                            className="btn btn-primary analyze-btn"
-                                            onClick={() => startReview(game)}
-                                            disabled={!game.moves.length}
-                                            title={game.moves.length ? "Run full game review" : "Load a game with moves first"}
-                                        >
-                                            <Sparkles size={16} /> {report ? "Re-analyze" : "Analyze game"}
-                                        </button>
-                                    )}
-                                </div>
-                            </div>
-                            {reviewRunning && reviewProgress && (
-                                <div className="review-progress">
-                                    <div className="review-progress-info">
-                                        <span>
-                                            <Loader2 size={14} className="spin" /> Analysing position {reviewProgress.done} of{" "}
-                                            {reviewProgress.total}
-                                            {reviewProgress.lastEval ? (
-                                                <span className={`progress-eval ${reviewProgress.lastEval.whiteScore >= 0 ? "eval-pos" : "eval-neg"}`}>
-                                                    {formatEval(reviewProgress.lastEval.whiteType, reviewProgress.lastEval.whiteScore)}
-                                                </span>
-                                            ) : null}
-                                        </span>
-                                        <span>{progressPct}%</span>
-                                    </div>
-                                    <div className="progress-track">
-                                        <div className="progress-fill" style={{ width: `${progressPct}%` }} />
-                                    </div>
-                                </div>
-                            )}
-                            {reviewError && <div className="alert alert-error">{reviewError}</div>}
-                        </div>
-
-                        <div className="panel side-panel">
-                            <div className="panel-tabs" role="tablist">
-                                <button type="button" role="tab" aria-selected={panelTab === "engine"} className={panelTab === "engine" ? "active" : ""} onClick={() => setPanelTab("engine")}>
-                                    <Cpu size={16} /> <span>Engine</span>
-                                </button>
-                                <button type="button" role="tab" aria-selected={panelTab === "report"} className={panelTab === "report" ? "active" : ""} onClick={() => setPanelTab("report")}>
-                                    <BarChart3 size={16} /> <span>Report</span>
-                                    {reviewRunning && <span className="tab-dot pulse" />}
-                                </button>
-                                <button type="button" role="tab" aria-selected={panelTab === "moves"} className={panelTab === "moves" ? "active" : ""} onClick={() => setPanelTab("moves")}>
-                                    <ListOrdered size={16} /> <span>Moves</span>
-                                </button>
-                                <button type="button" role="tab" aria-selected={panelTab === "explorer"} className={panelTab === "explorer" ? "active" : ""} onClick={() => setPanelTab("explorer")}>
-                                    <BookOpen size={16} /> <span>Explorer</span>
-                                </button>
-                            </div>
-                            <div className="panel-body">
-                                {panelTab === "engine" && (
-                                    <EnginePanel
-                                        fen={currentFen}
-                                        lines={liveLines}
-                                        searching={liveSearching}
-                                        enabled={settings.engineEnabled}
-                                        depth={settings.engineDepth}
-                                        multiPv={settings.engineLines}
-                                        engineInfo={engineInfo}
-                                        error={engineError}
-                                        onToggle={(v) => updateSettings({ engineEnabled: v })}
-                                        onDepthChange={(d) => updateSettings({ engineDepth: d })}
-                                        onMultiPvChange={(n) => updateSettings({ engineLines: n })}
-                                        onPlayUci={handlePlayUci}
-                                    />
-                                )}
-                                {panelTab === "report" && (
-                                    <ReportPanel game={game} report={report} currentPly={ply} onSelectPly={goToPly} />
-                                )}
-                                {panelTab === "moves" && (
-                                    <MoveList game={game} ply={ply} report={report} onSelectPly={goToPly} />
-                                )}
-                                {panelTab === "explorer" && <ExplorerPanel fen={currentFen} onPlayUci={handlePlayUci} />}
-                            </div>
-                        </div>
-                    </aside>
+                    <AnalysisPanel
+                        variant={isLichess ? "lichess" : "chesscom"}
+                        panelTab={panelTab}
+                        onSelectTab={setPanelTab}
+                        game={game}
+                        openingName={openingName}
+                        report={report}
+                        ply={ply}
+                        onSelectPly={goToPly}
+                        fen={currentFen}
+                        lines={liveLines}
+                        searching={liveSearching}
+                        engineEnabled={settings.engineEnabled}
+                        engineDepth={settings.engineDepth}
+                        engineLines={settings.engineLines}
+                        engineInfo={engineInfo}
+                        engineError={engineError}
+                        onToggleEngine={(v) => updateSettings({ engineEnabled: v })}
+                        onDepthChange={(d) => updateSettings({ engineDepth: d })}
+                        onMultiPvChange={(n) => updateSettings({ engineLines: n })}
+                        onPlayUci={handlePlayUci}
+                        reviewDepth={settings.reviewDepth}
+                        onReviewDepthChange={(d) => updateSettings({ reviewDepth: d })}
+                        reviewRunning={reviewRunning}
+                        reviewProgress={reviewProgress}
+                        reviewError={reviewError}
+                        onStartReview={() => startReview(game)}
+                        onCancelReview={cancelReview}
+                    />
                 </div>
             </main>
 
-            <footer className="footer">
+            <footer className={isLichess ? "li-footer" : "cc-footer"}>
                 <div className="footer-inner">
                     <span>
                         Husschess — free chess analysis powered by{" "}

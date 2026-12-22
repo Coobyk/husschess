@@ -51,6 +51,10 @@ export function ExplorerPanel({ fen, onPlayUci }: Props) {
                 setData(json);
             } catch (err) {
                 if ((err as Error).name === "AbortError") return;
+                if (!controller.signal.aborted && db === "lichess") {
+                    setDb("masters");
+                    return;
+                }
                 setError("Opening explorer is unavailable right now.");
                 setData(null);
             } finally {

@@ -77,7 +77,7 @@ export function ReportPanel({ game, report, currentPly, onSelectPly }: Props) {
                     Run a full-game analysis to see accuracy scores, move classifications, an evaluation graph and the
                     key turning points of the game.
                 </p>
-                <p className="muted small">Press the purple “Analyze game” button above to start.</p>
+                <p className="muted small">Press the game review button above to start.</p>
             </div>
         );
     }
