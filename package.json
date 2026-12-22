@@ -9,7 +9,8 @@
     "prebuild": "node scripts/copy-engine.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
-    "deploy": "bun run build && wrangler pages deploy dist --project-name husschess --branch=main"
+    "deploy": "bun run build && wrangler pages deploy dist --project-name husschess --branch=main",
+    "deploy:proxy": "wrangler deploy --config worker/wrangler.toml"
   },
   "dependencies": {
     "chess.js": "^1.4.0",

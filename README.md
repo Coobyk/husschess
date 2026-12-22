@@ -76,4 +76,21 @@ wrangler pages deploy dist --project-name husschess --branch=main
 `Cross-Origin-Embedder-Policy: require-corp` so `SharedArrayBuffer` is available for the multi-threaded engine,
 plus long-lived caching for engine and asset files.
 
-Custom domain: `anal.coobyk.com` (CNAME to `husschess.pages.dev`).
+### Custom domain
+
+`anal.coobyk.com` is served by a small Worker (`worker/index.js`, project `husschess-proxy`) that proxies to
+`https://husschess.pages.dev` and passes through the Pages headers, including COOP/COEP. The Worker owns the
+custom domain, so Cloudflare creates the DNS record automatically:
+
+```bash
+bun run deploy:proxy
+# then attach anal.coobyk.com as a Worker custom domain:
+# PUT /accounts/{account_id}/workers/domains
+# { "zone_id": "...", "hostname": "anal.coobyk.com",
+#   "service": "husschess-proxy", "environment": "production" }
+```
+
+This workaround is needed because Pages custom domains added through the REST API do not create their DNS
+record, and Wrangler's OAuth scopes do not include DNS edit. If a DNS-enabled API token is available, the Worker
+can be dropped and `anal.coobyk.com` can instead be added as a Pages custom domain with a CNAME to
+`husschess.pages.dev`.
