@@ -3,6 +3,7 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { createServer } from "node:http";
+import { availableParallelism } from "node:os";
 import { Chess } from "chess.js";
 
 const PORT = Number(process.env.PORT || 8787);
@@ -15,8 +16,10 @@ const ENGINE_PATH =
         "/usr/bin/stockfish"
     ].find((p) => existsSync(p));
 
-const POOL_SIZE = Math.max(1, Math.min(3, Number(process.env.POOL_SIZE || 2)));
-const THREADS_PER_ENGINE = Math.max(1, Math.min(2, Number(process.env.THREADS || 1)));
+const CPU_THREADS = Math.max(1, availableParallelism());
+const POOL_SIZE = Math.max(1, Math.min(CPU_THREADS, Number(process.env.POOL_SIZE || 1)));
+const DEFAULT_THREADS = Math.max(1, Math.min(5, CPU_THREADS - 1));
+const THREADS_PER_ENGINE = Math.max(1, Math.min(CPU_THREADS, Number(process.env.THREADS || DEFAULT_THREADS)));
 const MAX_QUEUE = 24;
 
 if (!ENGINE_PATH) {

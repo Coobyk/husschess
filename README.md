@@ -50,12 +50,15 @@ service with a proxy, or test against the deployed site at https://anal.coobyk.c
 
 ### Engine service (VPS)
 
-`server/engine.mjs` is a small dependency-free Node HTTP service that keeps a pool of Stockfish processes
+`server/engine.mjs` is a small dependency-free Node HTTP service that keeps Stockfish processes
 (`/home/servitrum/.local/share/husschess/stockfish` + NNUE) and exposes:
 
 - `GET /health` — engine name, pool size and threads per engine
 - `GET /analyze?fen=…&depth=…&multipv=…` — plain JSON evaluation
 - `GET /analyze?fen=…&depth=…&multipv=…&stream=1` — Server-Sent Events (`lines` updates, then `final`)
+
+The service runs one engine with five search threads by default (`POOL_SIZE=1`, `THREADS=5`), leaving one of
+the six vCPU threads for the rest of the VPS. Both values can be overridden through the environment.
 
 It listens on `127.0.0.1:8787` via the `husschess-engine.service` user systemd unit. Tailscale Funnel publishes it
 at `https://vmd214973.tail18bdfc.ts.net:8443/engine`, and the Cloudflare Worker proxies `/engine-api/*` to that URL.
