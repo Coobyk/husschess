@@ -5555,8 +5555,11 @@ body {
         gap: 12px;
         padding: 0 14px;
     }
+    .li-brand-word {
+        font-size: 23px;
+    }
     .li-brand-org {
-        display: none;
+        font-size: 21px;
     }
     .li-topbar-right {
         gap: 4px;
@@ -5567,7 +5570,7 @@ body {
     }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 980px) {
     .cc-nav,
     .li-nav {
         display: none;
@@ -5598,14 +5601,16 @@ body {
         height: 32px;
     }
     .li-brand img {
-        width: 38px;
-        height: 38px;
+        width: 34px;
+        height: 34px;
+        margin-left: -4px;
     }
     .li-brand-word {
-        font-size: 22px;
+        font-size: 17px;
+        letter-spacing: -0.03em;
     }
     .li-brand-org {
-        font-size: 20px;
+        font-size: 16px;
     }
     .cc-view-switch {
         margin-right: 0;
@@ -5756,6 +5761,15 @@ body {
     .cc-topbar-right .cc-icon-btn,
     .li-topbar-right {
         gap: 2px;
+    }
+    .li-brand img {
+        display: none;
+    }
+    .li-brand-word {
+        font-size: 16px;
+    }
+    .li-brand-org {
+        font-size: 15px;
     }
     .cc-view-switch button,
     .li-view-switch {

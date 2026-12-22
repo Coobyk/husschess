@@ -15,6 +15,7 @@ import {
 } from "./lib/chessUtils";
 import { buildReport, positionKey } from "./lib/analysis";
 import { RemoteEngine, type EngineInfo } from "./lib/engine";
+import { fetchCloudEval, peekCloudEval, type CloudEvalResult } from "./lib/cloudEval";
 import { playSound } from "./lib/sound";
 import { EXAMPLE_GAMES } from "./data/examples";
 import { BoardArea } from "./components/BoardArea";
@@ -89,6 +90,7 @@ export default function App() {
     const [engineError, setEngineError] = useState<string | null>(null);
     const liveEngineRef = useRef<RemoteEngine | null>(null);
     const reviewEngineRef = useRef<RemoteEngine | null>(null);
+    const reviewAbortRef = useRef<AbortController | null>(null);
     const reviewGenRef = useRef(0);
     const evalCacheRef = useRef<Map<string, PositionEval>>(new Map());
     const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -159,6 +161,7 @@ export default function App() {
 
     useEffect(() => {
         return () => {
+            reviewAbortRef.current?.abort();
             liveEngineRef.current?.destroy();
             reviewEngineRef.current?.destroy();
         };
@@ -171,19 +174,47 @@ export default function App() {
             return;
         }
         let cancelled = false;
+        let cloudSettled = false;
         const cacheKey = `${gameKeySafe}|${settings.engineDepth}|${settings.engineLines}`;
+        const cloudCached = peekCloudEval(currentFen, settings.engineLines);
+        if (cloudCached && cloudCached.depth >= settings.engineDepth && cloudCached.lines.length >= settings.engineLines) {
+            evalCacheRef.current.set(cacheKey, cloudCached);
+            setLiveLines(cloudCached.lines.slice(0, settings.engineLines));
+            setLiveSearching(false);
+            setEngineError(null);
+            return;
+        }
         const cached = evalCacheRef.current.get(cacheKey);
         if (cached) {
             setLiveLines(cached.lines.slice(0, settings.engineLines));
         } else if (report?.positions[gameKeySafe]) {
             setLiveLines(report.positions[gameKeySafe].lines.slice(0, settings.engineLines));
+        } else if (cloudCached) {
+            setLiveLines(cloudCached.lines.slice(0, settings.engineLines));
         } else {
             setLiveLines([]);
         }
 
         const engine = getLiveEngine();
+        const cloudAbort = new AbortController();
+
+        // Start the cloud-cache lookup immediately; the VPS stream runs alongside it.
+        fetchCloudEval(currentFen, settings.engineLines, cloudAbort.signal)
+            .then((cloud) => {
+                if (cancelled || cloudSettled || cloud.status !== "ok") return;
+                const cloudEval = cloud.eval;
+                if (!cloudEval || cloudEval.depth < settings.engineDepth || cloudEval.lines.length < settings.engineLines) return;
+                cloudSettled = true;
+                evalCacheRef.current.set(cacheKey, cloudEval);
+                setLiveLines(cloudEval.lines.slice(0, settings.engineLines));
+                setLiveSearching(false);
+                setEngineError(null);
+                engine.stop();
+            })
+            .catch(() => {});
+
         const timer = setTimeout(async () => {
-            if (cancelled) return;
+            if (cancelled || cloudSettled) return;
             setLiveSearching(true);
             setEngineError(null);
             try {
@@ -191,25 +222,26 @@ export default function App() {
                     currentFen,
                     { depth: settings.engineDepth, multipv: settings.engineLines },
                     (lines) => {
-                        if (!cancelled) setLiveLines(lines);
+                        if (!cancelled && !cloudSettled) setLiveLines(lines);
                     }
                 );
-                if (cancelled) return;
+                if (cancelled || cloudSettled) return;
                 if (res) {
                     evalCacheRef.current.set(cacheKey, res);
                     setLiveLines(res.lines);
                     setEngineInfo(engine.status);
                 }
             } catch (err) {
-                if (!cancelled) setEngineError((err as Error).message || "Engine error");
+                if (!cancelled && !cloudSettled) setEngineError((err as Error).message || "Engine error");
             } finally {
-                if (!cancelled) setLiveSearching(false);
+                if (!cancelled && !cloudSettled) setLiveSearching(false);
             }
         }, 80);
 
         return () => {
             cancelled = true;
             clearTimeout(timer);
+            cloudAbort.abort();
             engine.stop();
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -217,6 +249,7 @@ export default function App() {
 
     const cancelReview = useCallback(() => {
         reviewGenRef.current++;
+        reviewAbortRef.current?.abort();
         reviewEngineRef.current?.stop();
         setReviewRunning(false);
         setReviewProgress(null);
@@ -230,8 +263,11 @@ export default function App() {
             }
             const depth = depthOverride ?? settings.reviewDepth;
             reviewGenRef.current++;
-            reviewEngineRef.current?.stop();
             const gen = reviewGenRef.current;
+            reviewEngineRef.current?.stop();
+            reviewAbortRef.current?.abort();
+            const controller = new AbortController();
+            reviewAbortRef.current = controller;
 
             setReport(null);
             setReviewError(null);
@@ -247,9 +283,19 @@ export default function App() {
             (async () => {
                 const fens = [targetGame.startFen, ...targetGame.moves.map((m) => m.fenAfter)];
                 const positions: Record<string, PositionEval> = {};
+
+                // Queue throttled Lichess cloud lookups up front so they run in the background
+                // while the VPS engine handles any positions missing from the cloud database.
+                const cloudPromises = new Map<string, Promise<CloudEvalResult>>();
+                for (const fen of fens) {
+                    const key = positionKey(fen);
+                    if (cloudPromises.has(key)) continue;
+                    if (evalCacheRef.current.has(`${key}|${depth}|2`)) continue;
+                    cloudPromises.set(key, fetchCloudEval(fen, 2, controller.signal));
+                }
+
+                let engineReady = false;
                 try {
-                    await engine.init();
-                    if (gen === reviewGenRef.current) setEngineInfo(engine.status);
                     for (let i = 0; i < fens.length; i++) {
                         if (gen !== reviewGenRef.current) break;
                         const fen = fens[i];
@@ -261,11 +307,32 @@ export default function App() {
                         const cacheKey = `${key}|${depth}|2`;
                         let res = evalCacheRef.current.get(cacheKey);
                         if (!res) {
+                            const cloudPromise = cloudPromises.get(key);
+                            if (cloudPromise) {
+                                const cloud = await cloudPromise;
+                                if (gen !== reviewGenRef.current) break;
+                                if (
+                                    cloud.status === "ok" &&
+                                    cloud.eval &&
+                                    cloud.eval.depth >= depth &&
+                                    cloud.eval.lines.length >= 2
+                                ) {
+                                    res = cloud.eval;
+                                }
+                            }
+                        }
+                        if (!res) {
+                            if (!engineReady) {
+                                await engine.init();
+                                engineReady = true;
+                                if (gen === reviewGenRef.current) setEngineInfo(engine.status);
+                            }
+                            if (gen !== reviewGenRef.current) break;
                             res = (await engine.analyze(fen, { depth, multipv: 2 })) ?? undefined;
-                            if (res) evalCacheRef.current.set(cacheKey, res);
                         }
                         if (gen !== reviewGenRef.current) break;
                         if (!res) continue;
+                        evalCacheRef.current.set(cacheKey, res);
                         positions[key] = res;
                         setReviewProgress({ done: i + 1, total, lastEval: res.lines[0] ?? null });
                     }
@@ -279,6 +346,8 @@ export default function App() {
                         setReviewError((err as Error).message || "Analysis failed.");
                     }
                 } finally {
+                    controller.abort();
+                    if (reviewAbortRef.current === controller) reviewAbortRef.current = null;
                     engine.destroy();
                     if (reviewEngineRef.current === engine) reviewEngineRef.current = null;
                     if (gen === reviewGenRef.current) {

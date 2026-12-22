@@ -14,10 +14,10 @@ export function LichessHeader({ panelTab, onSelectTab, onOpenImport, onOpenSetti
         <>
             <header className="li-topbar">
                 <div className="li-topbar-inner">
-                    <button type="button" className="li-brand" onClick={() => onSelectTab("engine")} title="Husschess analysis">
+                    <button type="button" className="li-brand" onClick={() => onSelectTab("engine")} title="anal.coobyk.com analysis">
                         <img src="/pieces/bN.svg" alt="" />
                         <span className="li-brand-word">
-                            husschess<span className="li-brand-org">.org</span>
+                            anal<span className="li-brand-org">.coobyk.com</span>
                         </span>
                     </button>
 

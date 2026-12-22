@@ -21,6 +21,12 @@ const POOL_SIZE = Math.max(1, Math.min(CPU_THREADS, Number(process.env.POOL_SIZE
 const DEFAULT_THREADS = Math.max(1, Math.min(5, CPU_THREADS - 1));
 const THREADS_PER_ENGINE = Math.max(1, Math.min(CPU_THREADS, Number(process.env.THREADS || DEFAULT_THREADS)));
 const MAX_QUEUE = 24;
+const SEARCH_TIMEOUT_MS = Math.max(2000, Number(process.env.SEARCH_TIMEOUT_MS || 30000));
+const REQUEST_LOG = process.env.REQUEST_LOG !== "0";
+
+function log(...args) {
+    if (REQUEST_LOG) console.log(new Date().toISOString(), ...args);
+}
 
 if (!ENGINE_PATH) {
     console.error("No Stockfish binary found. Set STOCKFISH_PATH.");
@@ -117,6 +123,7 @@ class Engine {
         this.active = null;
         this.waiters = [];
         this.buffer = "";
+        this.searchTimer = null;
     }
 
     start() {
@@ -203,6 +210,10 @@ class Engine {
                 active.onLines(sortLines(active.lines));
             }
         } else if (line.startsWith("bestmove")) {
+            if (this.searchTimer) {
+                clearTimeout(this.searchTimer);
+                this.searchTimer = null;
+            }
             const parts = line.split(/\s+/);
             const best = parts[1] && parts[1] !== "(none)" ? parts[1] : undefined;
             const result = {
@@ -228,8 +239,9 @@ class Engine {
         }
     }
 
-    async analyze({ fen, side, depth, multipv, movetime, onLines }) {
+    async analyze({ fen, side, depth, multipv, movetime, onLines, signal }) {
         await this.start();
+        if (signal?.aborted) throw new Error("Aborted");
         if (this.active) throw new Error("Engine busy");
         this.send(`setoption name MultiPV value ${multipv}`);
         this.send(`position fen ${fen}`);
@@ -249,6 +261,15 @@ class Engine {
             this.active = active;
             let go = `go depth ${depth}`;
             if (movetime) go += ` movetime ${movetime}`;
+            const limit = movetime ? Math.min(SEARCH_TIMEOUT_MS, movetime + 2500) : SEARCH_TIMEOUT_MS;
+            if (this.searchTimer) clearTimeout(this.searchTimer);
+            this.searchTimer = setTimeout(() => {
+                this.searchTimer = null;
+                if (this.active === active) {
+                    log(`[engine ${this.id}] search watchdog hit after ${limit}ms (depth ${depth}) -> stop`);
+                    this.send("stop");
+                }
+            }, limit);
             this.send(go);
         });
     }
@@ -260,6 +281,10 @@ class Engine {
     }
 
     failAll(err) {
+        if (this.searchTimer) {
+            clearTimeout(this.searchTimer);
+            this.searchTimer = null;
+        }
         for (const waiter of this.waiters) {
             clearTimeout(waiter.timer);
             waiter.reject(err);
@@ -336,7 +361,7 @@ class Pool {
         const onAbort = () => engine.cancel();
         if (signal) signal.addEventListener("abort", onAbort, { once: true });
         try {
-            const result = await engine.analyze(opts);
+            const result = await engine.analyze({ ...opts, signal });
             if (signal && signal.aborted) throw new Error("Aborted");
             return result;
         } finally {
@@ -437,8 +462,14 @@ const server = createServer(async (req, res) => {
 
     const controller = new AbortController();
     let finished = false;
+    const startedAt = Date.now();
+    const reqTag = `${parsed.depth}/${parsed.multipv}${parsed.stream ? "/sse" : ""} busy=${pool.inFlight} queued=${pool.pending}`;
+    log(`[req] start ${reqTag} ${parsed.fen.slice(0, 48)}`);
     res.on("close", () => {
-        if (!finished) controller.abort();
+        if (!finished) {
+            log(`[req] client closed early after ${Date.now() - startedAt}ms (${reqTag}) -> abort`);
+            controller.abort();
+        }
     });
 
     const onLines = parsed.stream
@@ -472,6 +503,7 @@ const server = createServer(async (req, res) => {
             controller.signal
         );
         finished = true;
+        log(`[req] done in ${Date.now() - startedAt}ms (${reqTag}) depth=${result.depth} lines=${result.lines.length}`);
         if (parsed.stream) {
             if (!res.writableEnded) {
                 res.write(`event: final\ndata: ${JSON.stringify(result)}\n\n`);
@@ -482,6 +514,7 @@ const server = createServer(async (req, res) => {
         }
     } catch (err) {
         finished = true;
+        log(`[req] error after ${Date.now() - startedAt}ms (${reqTag}): ${err.message}`);
         if (res.headersSent) {
             if (!res.writableEnded) {
                 if (parsed.stream) {

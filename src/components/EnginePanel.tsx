@@ -114,6 +114,14 @@ export function EnginePanel({
                             )}
                         </span>
                         <span className="engine-meta-pill">Depth {topDepth || "—"}</span>
+                        {topLine?.source === "cloud" && (
+                            <span
+                                className="engine-meta-pill"
+                                title="Instant result from the public Lichess cloud evaluation cache"
+                            >
+                                Cloud cache
+                            </span>
+                        )}
                         {topNps ? (
                             <span className="engine-meta-pill" title="Nodes per second">
                                 {(topNps / 1_000_000).toFixed(2)}M nps

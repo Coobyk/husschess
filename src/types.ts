@@ -53,6 +53,8 @@ export interface EngineLine {
     nps?: number;
     time?: number;
     lowerbound?: boolean;
+    /** Set when the line came from the instant Lichess cloud-eval cache. */
+    source?: "cloud";
 }
 
 export interface PositionEval {

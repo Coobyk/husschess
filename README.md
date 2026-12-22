@@ -58,7 +58,14 @@ service with a proxy, or test against the deployed site at https://anal.coobyk.c
 - `GET /analyze?fen=…&depth=…&multipv=…&stream=1` — Server-Sent Events (`lines` updates, then `final`)
 
 The service runs one engine with five search threads by default (`POOL_SIZE=1`, `THREADS=5`), leaving one of
-the six vCPU threads for the rest of the VPS. Both values can be overridden through the environment.
+the six vCPU threads for the rest of the VPS. Both values can be overridden through the environment. Searches
+have a 30s watchdog (`SEARCH_TIMEOUT_MS`) that sends `stop` if no `bestmove` arrives, and each request is logged
+with its start, completion or early close.
+
+Live analysis and game review first check Lichess's public `cloud-eval` database through a throttled,
+memoized client (`src/lib/cloudEval.ts`) and race it against the VPS stream. Cloud hits satisfying the
+requested depth and line count return instantly and cancel the VPS search; misses, shallow results and errors
+fall back to the VPS Stockfish engine.
 
 It listens on `127.0.0.1:8787` via the `husschess-engine.service` user systemd unit. Tailscale Funnel publishes it
 at `https://vmd214973.tail18bdfc.ts.net:8443/engine`, and the Cloudflare Worker proxies `/engine-api/*` to that URL.
