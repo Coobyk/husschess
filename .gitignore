@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.wrangler/
+public/engine/*.js
+public/engine/*.wasm
+public/engine/manifest.json
+.env
+.env.*
+*.log
+.DS_Store
