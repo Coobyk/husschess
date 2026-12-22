@@ -1,0 +1,18 @@
+[Unit]
+Description=Husschess Stockfish engine API
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/servitrum/.t3/projects/husschess
+ExecStart=/usr/bin/node server/engine.mjs
+Environment=PORT=8787
+Environment=HOST=127.0.0.1
+Environment=POOL_SIZE=2
+Environment=THREADS=1
+Restart=always
+RestartSec=2
+Nice=5
+
+[Install]
+WantedBy=default.target

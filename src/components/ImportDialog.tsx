@@ -267,8 +267,8 @@ export function ImportDialog({ open, onClose, onLoadGame, onLoadFen }: Props) {
                                 </button>
                             </div>
                             <p className="muted small import-hint">
-                                Load any position, then play moves on the board to explore it with the engine. You can also
-                                build a position visually in the <strong>Editor</strong> tab.
+                                Load any position, then play moves on the board to explore it with the engine and run a
+                                review on the line you build.
                             </p>
                         </div>
                     )}

@@ -3,10 +3,9 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Husschess — free, in-browser chess game analysis powered by Stockfish 17.1",
+  "description": "Husschess — free chess game analysis powered by Stockfish on the VPS",
   "scripts": {
     "dev": "vite",
-    "prebuild": "node scripts/copy-engine.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
     "deploy": "bun run build && wrangler pages deploy dist --project-name husschess --branch=main",
@@ -16,8 +15,7 @@
     "chess.js": "^1.4.0",
     "lucide-react": "^0.468.0",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1",
-    "stockfish": "17.1.0"
+    "react-dom": "^18.3.1"
   },
   "devDependencies": {
     "@types/react": "^18.3.12",

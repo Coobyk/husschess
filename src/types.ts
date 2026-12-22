@@ -35,7 +35,7 @@ export interface GameData {
     headers: Record<string, string>;
     result?: string;
     pgn: string;
-    source: "pgn" | "play" | "editor" | "example" | "url";
+    source: "pgn" | "example" | "url" | "fen";
 }
 
 export interface EngineLine {
@@ -86,9 +86,10 @@ export interface GameReport {
     createdAt: number;
 }
 
+export type InterfaceStyle = "chesscom" | "lichess";
+
 export interface Settings {
-    appTheme: "dark" | "light";
-    boardTheme: "emerald" | "walnut" | "ice" | "violet";
+    ui: InterfaceStyle;
     showCoords: boolean;
     showLegal: boolean;
     animation: boolean;

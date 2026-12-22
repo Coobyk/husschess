@@ -1,6 +1,7 @@
 import { ChevronRight, Cpu, Loader2, Power, SlidersHorizontal } from "lucide-react";
 import type { EngineLine } from "../types";
-import { formatEval, sideToMove, uciPvToSan } from "../lib/chessUtils";
+import type { EngineInfo } from "../lib/engine";
+import { formatEval, uciPvToSan } from "../lib/chessUtils";
 
 interface Props {
     fen: string;
@@ -9,7 +10,7 @@ interface Props {
     enabled: boolean;
     depth: number;
     multiPv: number;
-    engineInfo: { multi: boolean; threads: number } | null;
+    engineInfo: EngineInfo | null;
     error: string | null;
     onToggle: (enabled: boolean) => void;
     onDepthChange: (depth: number) => void;
@@ -74,8 +75,10 @@ export function EnginePanel({
                 <div className="engine-name">
                     <span className={`engine-status-dot ${enabled ? (searching ? "pulse" : "on") : "off"}`} />
                     <Cpu size={16} />
-                    <span>Stockfish 17.1</span>
-                    <span className="engine-badge">{engineInfo?.multi ? `${engineInfo.threads} threads` : "WASM"}</span>
+                    <span>{engineInfo?.name || "Stockfish"}</span>
+                    <span className="engine-badge">
+                        {engineInfo ? `VPS · ${engineInfo.poolSize}×${engineInfo.threads}` : "VPS"}
+                    </span>
                 </div>
                 <button
                     type="button"

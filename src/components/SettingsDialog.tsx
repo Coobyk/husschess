@@ -1,21 +1,15 @@
 import { useEffect } from "react";
-import { Cpu, Eye, Moon, Palette, Settings as SettingsIcon, Sun, Volume2, X } from "lucide-react";
+import { Cpu, Eye, Palette, Settings as SettingsIcon, Volume2, X } from "lucide-react";
 import type { Settings } from "../types";
+import type { EngineInfo } from "../lib/engine";
 
 interface Props {
     open: boolean;
     settings: Settings;
-    engineInfo: { multi: boolean; threads: number } | null;
+    engineInfo: EngineInfo | null;
     onChange: (patch: Partial<Settings>) => void;
     onClose: () => void;
 }
-
-const BOARD_THEMES: { id: Settings["boardTheme"]; label: string; light: string; dark: string }[] = [
-    { id: "emerald", label: "Emerald", light: "#eeeed2", dark: "#769656" },
-    { id: "walnut", label: "Walnut", light: "#f0d9b5", dark: "#b58863" },
-    { id: "ice", label: "Ice", light: "#e2e8f0", dark: "#6b87a8" },
-    { id: "violet", label: "Violet", light: "#e9defa", dark: "#7c5cc4" }
-];
 
 function ToggleRow({
     label,
@@ -79,46 +73,37 @@ export function SettingsDialog({ open, settings, engineInfo, onChange, onClose }
                 <div className="settings-body">
                     <section className="settings-section">
                         <h3>
-                            <Palette size={16} /> Appearance
+                            <Palette size={16} /> Interface
                         </h3>
-                        <div className="settings-row">
-                            <span className="settings-label">Interface theme</span>
-                            <div className="segmented">
-                                <button
-                                    type="button"
-                                    className={settings.appTheme === "dark" ? "active" : ""}
-                                    onClick={() => onChange({ appTheme: "dark" })}
-                                >
-                                    <Moon size={14} /> Dark
-                                </button>
-                                <button
-                                    type="button"
-                                    className={settings.appTheme === "light" ? "active" : ""}
-                                    onClick={() => onChange({ appTheme: "light" })}
-                                >
-                                    <Sun size={14} /> Light
-                                </button>
-                            </div>
-                        </div>
                         <div className="settings-row settings-row-col">
-                            <span className="settings-label">Board theme</span>
-                            <div className="theme-grid">
-                                {BOARD_THEMES.map((theme) => (
-                                    <button
-                                        type="button"
-                                        key={theme.id}
-                                        className={`theme-swatch ${settings.boardTheme === theme.id ? "active" : ""}`}
-                                        onClick={() => onChange({ boardTheme: theme.id })}
-                                    >
-                                        <span className="swatch-board">
-                                            <i style={{ background: theme.light }} />
-                                            <i style={{ background: theme.dark }} />
-                                            <i style={{ background: theme.dark }} />
-                                            <i style={{ background: theme.light }} />
-                                        </span>
-                                        <span>{theme.label}</span>
-                                    </button>
-                                ))}
+                            <span className="settings-label">Look &amp; feel</span>
+                            <div className="ui-choice-grid">
+                                <button
+                                    type="button"
+                                    className={`ui-choice ui-choice-chesscom ${settings.ui === "chesscom" ? "active" : ""}`}
+                                    onClick={() => onChange({ ui: "chesscom" })}
+                                >
+                                    <span className="ui-choice-preview ui-preview-chesscom">
+                                        <span className="ui-preview-bar" />
+                                        <span className="ui-preview-board" />
+                                        <span className="ui-preview-side" />
+                                    </span>
+                                    <span className="ui-choice-name">Chess.com</span>
+                                    <span className="ui-choice-sub">Dark green theme</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    className={`ui-choice ui-choice-lichess ${settings.ui === "lichess" ? "active" : ""}`}
+                                    onClick={() => onChange({ ui: "lichess" })}
+                                >
+                                    <span className="ui-choice-preview ui-preview-lichess">
+                                        <span className="ui-preview-bar" />
+                                        <span className="ui-preview-board" />
+                                        <span className="ui-preview-side" />
+                                    </span>
+                                    <span className="ui-choice-name">Lichess</span>
+                                    <span className="ui-choice-sub">Light blue theme</span>
+                                </button>
                             </div>
                         </div>
                     </section>
@@ -202,11 +187,10 @@ export function SettingsDialog({ open, settings, engineInfo, onChange, onClose }
                         <div className="engine-info-card">
                             <SettingsIcon size={15} />
                             <span>
-                                Stockfish 17.1 Lite runs locally in your browser.{" "}
-                                {engineInfo?.multi
-                                    ? `Multi-threaded mode is active with ${engineInfo.threads} threads.`
-                                    : "Single-threaded WASM mode is active."}{" "}
-                                No games or positions are uploaded to a server.
+                                {engineInfo
+                                    ? `${engineInfo.name} runs on the VPS with ${engineInfo.poolSize} worker${engineInfo.poolSize === 1 ? "" : "s"} (${engineInfo.threads} thread${engineInfo.threads === 1 ? "" : "s"} each).`
+                                    : "Connecting to Stockfish on the VPS…"}{" "}
+                                Positions are sent to the analysis service only; games are not stored.
                             </span>
                         </div>
                     </section>

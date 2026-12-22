@@ -4,33 +4,62 @@
 
 :root {
     color-scheme: dark;
-    --bg: #0a0e14;
-    --bg-soft: #0e141c;
-    --panel: #111923;
-    --panel-2: #16202c;
-    --panel-3: #1c2837;
+    --bg: #312e2b;
+    --bg-soft: #2a2825;
+    --panel: #262421;
+    --panel-2: #2b2926;
+    --panel-3: #3a3835;
     --border: rgba(255, 255, 255, 0.08);
-    --border-strong: rgba(255, 255, 255, 0.15);
-    --text: #e8eef6;
-    --text-muted: #8d9bad;
-    --accent: #d946ef;
-    --accent-2: #a855f7;
-    --accent-soft: rgba(217, 70, 239, 0.14);
-    --accent-strong: rgba(217, 70, 239, 0.32);
-    --green: #4ade80;
+    --border-strong: rgba(255, 255, 255, 0.16);
+    --text: #f4f3f1;
+    --text-muted: #a7a6a2;
+    --accent: #81b64c;
+    --accent-2: #6aa23f;
+    --accent-soft: rgba(129, 182, 76, 0.16);
+    --accent-strong: rgba(129, 182, 76, 0.4);
+    --green: #81b64c;
     --red: #f87171;
-    --amber: #fbbf24;
-    --blue: #60a5fa;
+    --amber: #f7c045;
+    --blue: #4f9fe0;
     --shadow: 0 18px 50px rgba(0, 0, 0, 0.42);
-    --shadow-sm: 0 6px 18px rgba(0, 0, 0, 0.25);
-    --radius: 16px;
-    --radius-sm: 10px;
-    --board-light: #eeeed2;
-    --board-dark: #769656;
-    --coord-light: rgba(0, 0, 0, 0.5);
-    --coord-dark: rgba(255, 255, 255, 0.82);
+    --shadow-sm: 0 6px 18px rgba(0, 0, 0, 0.22);
+    --radius: 14px;
+    --radius-sm: 9px;
+    --board-light: #ebecd0;
+    --board-dark: #739552;
+    --coord-light: rgba(60, 75, 30, 0.78);
+    --coord-dark: rgba(235, 236, 208, 0.9);
     --font: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     --mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
+}
+
+:root[data-ui="lichess"] {
+    color-scheme: light;
+    --bg: #f4f4f2;
+    --bg-soft: #ededeb;
+    --panel: #ffffff;
+    --panel-2: #f7f7f5;
+    --panel-3: #e9e8e5;
+    --border: #dcdbd8;
+    --border-strong: #c2c1bd;
+    --text: #2b2b2b;
+    --text-muted: #6c6b68;
+    --accent: #3f7db8;
+    --accent-2: #2f6aa3;
+    --accent-soft: rgba(63, 125, 184, 0.1);
+    --accent-strong: rgba(63, 125, 184, 0.32);
+    --green: #629924;
+    --red: #c33;
+    --amber: #d59100;
+    --blue: #3f7db8;
+    --shadow: 0 14px 34px rgba(30, 30, 30, 0.14);
+    --shadow-sm: 0 2px 8px rgba(30, 30, 30, 0.07);
+    --radius: 4px;
+    --radius-sm: 4px;
+    --board-light: #f0d9b5;
+    --board-dark: #b58863;
+    --coord-light: rgba(75, 45, 20, 0.78);
+    --coord-dark: rgba(255, 246, 230, 0.9);
 }
 
 :root[data-theme="light"] {
@@ -3053,5 +3082,947 @@ input[type="range"]::-moz-range-thumb {
         animation-duration: 0.01ms !important;
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
+    }
+}
+
+/* ============================================================
+   Interface skins
+   ============================================================ */
+
+body {
+    background: var(--bg);
+}
+
+:root[data-ui="chesscom"] body {
+    background:
+        radial-gradient(900px 480px at 50% -10%, rgba(129, 182, 76, 0.07), transparent 65%),
+        var(--bg);
+    background-attachment: fixed;
+}
+
+:root[data-ui="lichess"] body {
+    background: #f4f4f2;
+}
+
+/* Brand */
+
+.brand-logo {
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    overflow: hidden;
+}
+
+.brand-logo img {
+    width: 27px;
+    height: 27px;
+    display: block;
+}
+
+.brand-logo-chesscom {
+    background: linear-gradient(145deg, #8ec658, #6aa23f);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+}
+
+.brand-logo-lichess {
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.brand-logo-lichess img {
+    width: 24px;
+    height: 24px;
+}
+
+/* Header */
+
+:root[data-ui="chesscom"] .topbar {
+    background: #262421;
+    backdrop-filter: none;
+    border-bottom: 1px solid #3d3b38;
+}
+
+:root[data-ui="lichess"] .topbar {
+    background: #ffffff;
+    backdrop-filter: none;
+    border-bottom: 1px solid #dcdbd8;
+}
+
+:root[data-ui="lichess"] .topbar-inner {
+    min-height: 58px;
+}
+
+:root[data-ui="lichess"] .brand-name {
+    text-transform: lowercase;
+    font-weight: 700;
+    letter-spacing: 0;
+}
+
+:root[data-ui="lichess"] .brand-sub {
+    color: #8a8985;
+    letter-spacing: 0.08em;
+}
+
+:root[data-ui="chesscom"] .brand-name {
+    font-weight: 800;
+}
+
+/* UI switch */
+
+.ui-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    border-radius: 9px;
+    padding: 2px;
+}
+
+.ui-switch button {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 12.5px;
+    font-weight: 700;
+    line-height: 1.2;
+    padding: 5px 10px;
+    border-radius: 7px;
+    white-space: nowrap;
+    transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.ui-switch button:hover {
+    color: var(--text);
+}
+
+:root[data-ui="chesscom"] .ui-switch {
+    background: #302e2b;
+    border-color: #45423f;
+    border-radius: 8px;
+}
+:root[data-ui="chesscom"] .ui-switch button {
+    border-radius: 6px;
+}
+:root[data-ui="chesscom"] .ui-switch button:hover {
+    background: #3a3835;
+}
+:root[data-ui="chesscom"] .ui-switch button.active {
+    background: var(--accent);
+    color: #ffffff;
+    box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
+}
+
+:root[data-ui="lichess"] .ui-switch {
+    background: #f1f1ef;
+    border-color: #d3d2ce;
+    border-radius: 4px;
+}
+:root[data-ui="lichess"] .ui-switch button {
+    border-radius: 3px;
+    color: #6c6b68;
+    font-weight: 700;
+}
+:root[data-ui="lichess"] .ui-switch button:hover {
+    background: #e7e6e3;
+    color: #2b2b2b;
+}
+:root[data-ui="lichess"] .ui-switch button.active {
+    background: #ffffff;
+    color: #2b2b2b;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+}
+
+/* Chess.com skin */
+
+.ui-chesscom .btn {
+    border-radius: 8px;
+    font-weight: 700;
+}
+.ui-chesscom .btn-primary {
+    background: linear-gradient(180deg, #8fc45a, #6ea53e);
+    border-color: #5b8c32;
+    color: #ffffff;
+    box-shadow: 0 2px 0 #4c7729, 0 4px 10px rgba(0, 0, 0, 0.18);
+}
+.ui-chesscom .btn-primary:hover:not(:disabled) {
+    background: linear-gradient(180deg, #99cd63, #77ad46);
+    filter: none;
+    box-shadow: 0 2px 0 #4c7729, 0 6px 14px rgba(0, 0, 0, 0.22);
+}
+.ui-chesscom .btn-primary:active:not(:disabled) {
+    transform: translateY(1px);
+    box-shadow: 0 1px 0 #4c7729;
+}
+.ui-chesscom .btn-secondary {
+    background: #3a3835;
+    border-color: #4a4744;
+    color: #f4f3f1;
+}
+.ui-chesscom .btn-secondary:hover:not(:disabled) {
+    background: #46433f;
+    border-color: #5a5652;
+}
+.ui-chesscom .btn-danger {
+    background: #4a2a28;
+    border-color: #7a3c38;
+    color: #ffb4ae;
+}
+.ui-chesscom .btn-danger:hover:not(:disabled) {
+    background: #5a322f;
+}
+.ui-chesscom .topbar-icon {
+    background: #302e2b;
+    border-color: #45423f;
+    color: #c9c7c3;
+}
+.ui-chesscom .topbar-icon:hover {
+    background: #3a3835;
+    color: #ffffff;
+}
+.ui-chesscom .icon-btn {
+    border-radius: 8px;
+}
+.ui-chesscom .analysis-action-card {
+    background: #262421;
+    border-color: #3d3b38;
+    border-radius: 10px;
+    box-shadow: none;
+}
+.ui-chesscom .panel {
+    background: #262421;
+    border-color: #3d3b38;
+    border-radius: 10px;
+    box-shadow: none;
+}
+.ui-chesscom .panel-tabs {
+    background: #2b2926;
+    border-bottom-color: #3d3b38;
+    border-radius: 10px 10px 0 0;
+}
+.ui-chesscom .panel-tabs button {
+    border-radius: 7px 7px 0 0;
+}
+.ui-chesscom .panel-tabs button.active::after {
+    background: #81b64c;
+}
+.ui-chesscom .board-shell {
+    border-radius: 5px;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(0, 0, 0, 0.4);
+}
+.ui-chesscom .player-bar {
+    background: #262421;
+    border-color: #3d3b38;
+    border-radius: 8px;
+}
+.ui-chesscom .player-bar-active {
+    border-color: rgba(129, 182, 76, 0.55);
+    box-shadow: inset 0 0 0 1px rgba(129, 182, 76, 0.18);
+}
+.ui-chesscom .board-controls {
+    background: #262421;
+    border-color: #3d3b38;
+    border-radius: 8px;
+}
+.ui-chesscom .ctrl-btn {
+    border-radius: 7px;
+}
+.ui-chesscom .depth-select {
+    background: #302e2b;
+    border-color: #4a4744;
+    border-radius: 7px;
+    padding: 8px 8px;
+}
+.ui-chesscom .engine-line,
+.ui-chesscom .key-moment,
+.ui-chesscom .move-list-scroll,
+.ui-chesscom .eval-graph-wrap,
+.ui-chesscom .accuracy-card,
+.ui-chesscom .count-card,
+.ui-chesscom .opening-card,
+.ui-chesscom .engine-info-card,
+.ui-chesscom .import-note-card {
+    border-radius: 8px;
+}
+.ui-chesscom .engine-line {
+    background: #2f2d2a;
+    border-color: #3f3c39;
+}
+.ui-chesscom .engine-line:hover {
+    background: #383532;
+    border-color: rgba(129, 182, 76, 0.5);
+}
+.ui-chesscom .engine-line-first {
+    background: linear-gradient(135deg, rgba(129, 182, 76, 0.18), #2f2d2a);
+    border-color: rgba(129, 182, 76, 0.5);
+}
+.ui-chesscom .square-last::before {
+    background: rgba(255, 235, 59, 0.45);
+}
+.ui-chesscom .square-selected::before {
+    background: rgba(255, 235, 59, 0.58);
+}
+
+/* Lichess skin */
+
+.ui-lichess .btn {
+    border-radius: 4px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+}
+.ui-lichess .btn-primary {
+    background: #629924;
+    border-color: #57891f;
+    color: #ffffff;
+    box-shadow: none;
+}
+.ui-lichess .btn-primary:hover:not(:disabled) {
+    background: #55861f;
+    filter: none;
+    box-shadow: none;
+}
+.ui-lichess .btn-secondary {
+    background: #f1f1ef;
+    border-color: #c9c8c4;
+    color: #2b2b2b;
+}
+.ui-lichess .btn-secondary:hover:not(:disabled) {
+    background: #e7e6e3;
+    border-color: #b8b7b2;
+}
+.ui-lichess .btn-danger {
+    background: #fbeaea;
+    border-color: #e0b4b4;
+    color: #a12a2a;
+}
+.ui-lichess .btn-danger:hover:not(:disabled) {
+    background: #f6dada;
+}
+.ui-lichess .icon-btn {
+    border-radius: 4px;
+    color: #6c6b68;
+}
+.ui-lichess .icon-btn:hover {
+    background: #f0f0ee;
+    color: #2b2b2b;
+    border-color: #dcdbd8;
+}
+.ui-lichess .topbar-icon {
+    background: #ffffff;
+    border-color: #dcdbd8;
+    color: #555451;
+}
+.ui-lichess .topbar-icon:hover {
+    background: #f4f4f2;
+    color: #2b2b2b;
+    border-color: #c9c8c4;
+}
+.ui-lichess .analysis-action-card {
+    background: #ffffff;
+    border-color: #dcdbd8;
+    border-radius: 4px;
+    box-shadow: none;
+}
+.ui-lichess .panel {
+    background: #ffffff;
+    border-color: #dcdbd8;
+    border-radius: 4px;
+    box-shadow: none;
+}
+.ui-lichess .panel-tabs {
+    background: #ffffff;
+    border-bottom-color: #dcdbd8;
+    padding: 0 2px;
+    gap: 0;
+}
+.ui-lichess .panel-tabs button {
+    border-radius: 0;
+    padding: 11px 4px 12px;
+    font-size: 13px;
+    color: #6c6b68;
+}
+.ui-lichess .panel-tabs button:hover {
+    background: #f6f6f4;
+    color: #2b2b2b;
+}
+.ui-lichess .panel-tabs button.active {
+    background: #ffffff;
+    color: #2b2b2b;
+}
+.ui-lichess .panel-tabs button.active::after {
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 2px;
+    border-radius: 0;
+    background: #3f7db8;
+}
+.ui-lichess .panel-body {
+    padding: 13px;
+}
+.ui-lichess .board-shell {
+    border-radius: 2px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14), 0 0 0 1px #cfcdc7;
+}
+.ui-lichess .board-row {
+    gap: 7px;
+}
+.ui-lichess .eval-bar {
+    border-radius: 2px;
+    border-color: #c9c8c4;
+}
+.ui-lichess .player-bar {
+    background: #ffffff;
+    border-color: #dcdbd8;
+    border-radius: 4px;
+    padding: 6px 10px;
+}
+.ui-lichess .player-bar-active {
+    border-color: #3f7db8;
+    box-shadow: inset 3px 0 0 #3f7db8;
+}
+.ui-lichess .player-avatar {
+    border-radius: 4px;
+    background: #f1f1ef;
+    color: #2b2b2b;
+    border-color: #d3d2ce;
+}
+.ui-lichess .player-avatar-w {
+    background: #ffffff;
+    color: #2b2b2b;
+    border-color: #c9c8c4;
+}
+.ui-lichess .player-avatar-b {
+    background: #33322f;
+    color: #ffffff;
+    border-color: #33322f;
+}
+.ui-lichess .board-controls {
+    background: #ffffff;
+    border-color: #dcdbd8;
+    border-radius: 4px;
+}
+.ui-lichess .ctrl-btn {
+    border-radius: 4px;
+    color: #5f5e5b;
+}
+.ui-lichess .ctrl-btn:hover:not(:disabled) {
+    background: #f1f1ef;
+    color: #2b2b2b;
+}
+.ui-lichess .ctrl-btn-active {
+    background: #eaf2fb;
+    color: #2f6aa3;
+    border-color: rgba(63, 125, 184, 0.4);
+}
+.ui-lichess .analysis-action-top {
+    gap: 9px;
+}
+.ui-lichess .depth-select {
+    background: #f6f6f4;
+    border-color: #c9c8c4;
+    border-radius: 4px;
+    padding: 8px 8px;
+}
+.ui-lichess .depth-select:focus {
+    border-color: #3f7db8;
+}
+.ui-lichess .result-chip {
+    background: #f1f1ef;
+    border-color: #d3d2ce;
+    border-radius: 3px;
+    color: #555451;
+}
+.ui-lichess .review-progress-info {
+    color: #555451;
+}
+.ui-lichess .progress-track {
+    background: #e9e8e5;
+    border-color: #d3d2ce;
+}
+.ui-lichess .progress-fill {
+    background: #629924;
+    animation: none;
+}
+.ui-lichess .engine-line,
+.ui-lichess .key-moment,
+.ui-lichess .move-list-scroll,
+.ui-lichess .eval-graph-wrap,
+.ui-lichess .accuracy-card,
+.ui-lichess .count-card,
+.ui-lichess .opening-card,
+.ui-lichess .engine-info-card,
+.ui-lichess .import-note-card {
+    background: #f8f8f6;
+    border-color: #e2e1de;
+    border-radius: 4px;
+}
+.ui-lichess .engine-line:hover {
+    background: #f0f0ee;
+    border-color: #b9cde4;
+}
+.ui-lichess .engine-line-first {
+    background: #eef5fc;
+    border-color: #b9cde4;
+}
+.ui-lichess .engine-badge,
+.ui-lichess .engine-meta-pill {
+    background: #f1f1ef;
+    border-color: #dcdbd8;
+    color: #6c6b68;
+    border-radius: 3px;
+}
+.ui-lichess .eval-pill {
+    background: #ecebe8;
+    border-radius: 3px;
+}
+.ui-lichess .move-row {
+    border-radius: 3px;
+}
+.ui-lichess .move-cell {
+    border-radius: 3px;
+}
+.ui-lichess .move-cell-btn:hover {
+    background: #efefec;
+}
+.ui-lichess .move-cell-btn.active {
+    background: #eaf2fb;
+    border-color: rgba(63, 125, 184, 0.4);
+    box-shadow: inset 2px 0 0 #3f7db8;
+}
+.ui-lichess .move-list-scroll {
+    padding: 3px;
+}
+.ui-lichess .explorer-row-btn {
+    background: #f8f8f6;
+    border-radius: 3px;
+}
+.ui-lichess .explorer-row-btn:hover {
+    background: #eef5fc;
+    border-color: #b9cde4;
+}
+.ui-lichess .explorer-opening {
+    background: #f8f8f6;
+    border-color: #e2e1de;
+    border-radius: 4px;
+}
+.ui-lichess .opening-icon {
+    border-radius: 4px;
+    color: #b45309;
+    background: rgba(245, 158, 11, 0.14);
+}
+.ui-lichess .report-empty-icon {
+    border-radius: 6px;
+}
+.ui-lichess .class-icon {
+    box-shadow: none;
+}
+.ui-lichess .toggle {
+    border-radius: 999px;
+    background: #d8d7d3;
+    border-color: #c2c1bd;
+}
+.ui-lichess .toggle.toggle-on {
+    background: #629924;
+    border-color: #57891f;
+}
+.ui-lichess .segmented {
+    background: #f1f1ef;
+    border-color: #d3d2ce;
+    border-radius: 4px;
+}
+.ui-lichess .segmented button {
+    border-radius: 3px;
+}
+.ui-lichess .segmented button.active {
+    background: #3f7db8;
+    box-shadow: none;
+}
+.ui-lichess .text-input,
+.ui-lichess .pgn-textarea {
+    background: #ffffff;
+    border-color: #c9c8c4;
+    border-radius: 4px;
+    color: #2b2b2b;
+}
+.ui-lichess .text-input:focus,
+.ui-lichess .pgn-textarea:focus {
+    border-color: #3f7db8;
+    box-shadow: 0 0 0 2px rgba(63, 125, 184, 0.16);
+}
+.ui-lichess .text-input::placeholder,
+.ui-lichess .pgn-textarea::placeholder {
+    color: #9b9a96;
+}
+.ui-lichess .modal {
+    border-radius: 6px;
+    border-color: #cfcec9;
+}
+.ui-lichess .modal-tabs {
+    border-bottom-color: #dcdbd8;
+}
+.ui-lichess .modal-tabs button.active {
+    border-bottom-color: #3f7db8;
+    color: #2b2b2b;
+}
+.ui-lichess .modal-tabs button:hover {
+    color: #2b2b2b;
+    background: #f6f6f4;
+}
+.ui-lichess .example-item {
+    background: #f8f8f6;
+    border-color: #e2e1de;
+    border-radius: 4px;
+}
+.ui-lichess .example-item:hover {
+    background: #eef5fc;
+    border-color: #b9cde4;
+    transform: none;
+}
+.ui-lichess .settings-toggle-row {
+    border-bottom-color: #e5e4e1;
+}
+.ui-lichess .engine-info-card {
+    line-height: 1.5;
+}
+.ui-lichess .engine-info-card svg {
+    color: #3f7db8;
+}
+.ui-lichess .alert {
+    border-radius: 4px;
+}
+.ui-lichess .alert-soft {
+    background: #f6f6f4;
+    border-color: #dcdbd8;
+    color: #555451;
+}
+.ui-lichess .alert-error {
+    background: #fbeaea;
+    border-color: #e0b4b4;
+    color: #a12a2a;
+}
+.ui-lichess .alert-warning {
+    color: #92400e;
+}
+.ui-lichess .check-badge {
+    color: #a12a2a;
+    background: #fbeaea;
+    border-color: #e0b4b4;
+    border-radius: 3px;
+}
+.ui-lichess .eval-pos,
+.ui-lichess .acc-great {
+    color: #15803d !important;
+}
+.ui-lichess .acc-good {
+    color: #4d7c0f;
+}
+.ui-lichess .eval-neg,
+.ui-lichess .acc-bad {
+    color: #b91c1c !important;
+}
+.ui-lichess .acc-ok {
+    color: #b45309;
+}
+.ui-lichess .acc-weak {
+    color: #c2410c;
+}
+.ui-lichess .eval-pill.eval-pos {
+    background: rgba(22, 163, 74, 0.12);
+}
+.ui-lichess .eval-pill.eval-neg {
+    background: rgba(220, 38, 38, 0.1);
+}
+.ui-lichess .engine-status-dot.on {
+    background: #629924;
+    box-shadow: none;
+}
+.ui-lichess .engine-status-dot.pulse {
+    background: #3f7db8;
+    box-shadow: none;
+}
+.ui-lichess .board-piece img {
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.22));
+}
+.ui-lichess .square-last::before {
+    background: rgba(155, 199, 0, 0.41);
+}
+.ui-lichess .square-selected::before {
+    background: rgba(20, 85, 30, 0.5);
+}
+.ui-lichess .legal-dot {
+    background: rgba(20, 85, 30, 0.35);
+}
+.ui-lichess .square-dark .legal-dot {
+    background: rgba(20, 85, 30, 0.4);
+}
+.ui-lichess .legal-capture {
+    border-color: rgba(20, 85, 30, 0.32);
+}
+.ui-lichess .eval-bar-midline {
+    background: #3f7db8;
+    box-shadow: none;
+}
+.ui-lichess .eval-bar {
+    background: #4a4a48;
+}
+.ui-lichess .footer {
+    background: #ffffff;
+    border-top-color: #dcdbd8;
+}
+.ui-lichess .toast {
+    background: #33322f;
+    border-color: #33322f;
+    color: #ffffff;
+    border-radius: 4px;
+}
+.ui-lichess .floating-progress {
+    background: #3f7db8;
+    border-radius: 4px;
+    box-shadow: 0 6px 16px rgba(30, 30, 30, 0.2);
+}
+.ui-lichess kbd {
+    background: #f1f1ef;
+    border-color: #d3d2ce;
+}
+
+/* Settings: interface chooser */
+
+.ui-choice-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    width: 100%;
+}
+
+.ui-choice {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    text-align: left;
+    background: var(--panel-2);
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    padding: 8px;
+    color: var(--text);
+    transition: border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+}
+
+.ui-choice:hover {
+    border-color: var(--border-strong);
+    background: var(--panel-3);
+}
+
+.ui-choice.active {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.ui-choice-preview {
+    position: relative;
+    display: block;
+    height: 86px;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid rgba(0, 0, 0, 0.16);
+    margin-bottom: 7px;
+}
+
+.ui-preview-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 15px;
+}
+
+.ui-preview-board {
+    position: absolute;
+    left: 10px;
+    top: 25px;
+    width: 48px;
+    height: 48px;
+    border-radius: 2px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+
+.ui-preview-side {
+    position: absolute;
+    top: 25px;
+    right: 8px;
+    width: 58px;
+    height: 48px;
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+.ui-preview-side::before,
+.ui-preview-side::after {
+    content: "";
+    position: absolute;
+    left: 6px;
+    right: 6px;
+    height: 5px;
+    border-radius: 2px;
+}
+
+.ui-preview-side::before {
+    top: 8px;
+}
+
+.ui-preview-side::after {
+    top: 19px;
+    right: 16px;
+}
+
+.ui-preview-chesscom {
+    background: #312e2b;
+}
+.ui-preview-chesscom .ui-preview-bar {
+    background: #262421;
+    border-bottom: 1px solid #3d3b38;
+}
+.ui-preview-chesscom .ui-preview-bar::before {
+    content: "";
+    position: absolute;
+    left: 9px;
+    top: 4px;
+    width: 7px;
+    height: 7px;
+    border-radius: 2px;
+    background: #81b64c;
+}
+.ui-preview-chesscom .ui-preview-bar::after {
+    content: "";
+    position: absolute;
+    right: 9px;
+    top: 4px;
+    width: 28px;
+    height: 7px;
+    border-radius: 2px;
+    background: #6ea53e;
+}
+.ui-preview-chesscom .ui-preview-board {
+    background: conic-gradient(#ebecd0 25%, #739552 0 50%, #ebecd0 0 75%, #739552 0) 0 0 / 12px 12px;
+}
+.ui-preview-chesscom .ui-preview-side {
+    background: #262421;
+    border: 1px solid #3d3b38;
+}
+.ui-preview-chesscom .ui-preview-side::before,
+.ui-preview-chesscom .ui-preview-side::after {
+    background: #3d3b38;
+}
+
+.ui-preview-lichess {
+    background: #f4f4f2;
+}
+.ui-preview-lichess .ui-preview-bar {
+    background: #ffffff;
+    border-bottom: 1px solid #dcdbd8;
+}
+.ui-preview-lichess .ui-preview-bar::before {
+    content: "";
+    position: absolute;
+    left: 9px;
+    top: 4px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #2b2b2b;
+}
+.ui-preview-lichess .ui-preview-bar::after {
+    content: "";
+    position: absolute;
+    right: 9px;
+    top: 4px;
+    width: 28px;
+    height: 7px;
+    border-radius: 2px;
+    background: #629924;
+}
+.ui-preview-lichess .ui-preview-board {
+    background: conic-gradient(#f0d9b5 25%, #b58863 0 50%, #f0d9b5 0 75%, #b58863 0) 0 0 / 12px 12px;
+}
+.ui-preview-lichess .ui-preview-side {
+    background: #ffffff;
+    border: 1px solid #dcdbd8;
+}
+.ui-preview-lichess .ui-preview-side::before,
+.ui-preview-lichess .ui-preview-side::after {
+    background: #e0dfdc;
+}
+
+.ui-choice-name {
+    font-size: 13px;
+    font-weight: 700;
+    padding: 0 1px;
+}
+
+.ui-choice-sub {
+    font-size: 11.5px;
+    color: var(--text-muted);
+    padding: 0 1px;
+}
+
+.ui-lichess .ui-choice {
+    border-radius: 4px;
+    background: #f8f8f6;
+    border-color: #dcdbd8;
+}
+.ui-lichess .ui-choice:hover {
+    background: #f0f0ee;
+    border-color: #c2c1bd;
+}
+.ui-lichess .ui-choice.active {
+    border-color: #3f7db8;
+    box-shadow: 0 0 0 2px rgba(63, 125, 184, 0.18);
+}
+.ui-lichess .ui-choice-preview {
+    border-radius: 3px;
+}
+
+/* Responsive additions for skins */
+
+@media (max-width: 760px) {
+    .ui-switch button {
+        padding: 5px 8px;
+        font-size: 12px;
+    }
+    .topbar-actions {
+        gap: 4px;
+    }
+    :root[data-ui="lichess"] .topbar-inner {
+        min-height: 54px;
+    }
+    .ui-choice-grid {
+        grid-template-columns: 1fr;
+    }
+    .ui-choice-preview {
+        height: 74px;
+    }
+    .ui-lichess .panel-tabs button {
+        font-size: 12px;
+    }
+}
+
+@media (max-width: 480px) {
+    .ui-switch {
+        order: 5;
+    }
+    .brand-text {
+        max-width: 96px;
+        overflow: hidden;
+    }
+    .ui-lichess .topbar-actions .btn span,
+    .ui-chesscom .topbar-actions .btn span {
+        display: none;
     }
 }

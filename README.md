@@ -1,37 +1,36 @@
 # Husschess
 
-Free, in-browser chess game analysis, inspired by WintrChess. Everything runs locally in your browser with
-Stockfish 17.1 (WASM), so there is no analysis quota and no account required.
+Free chess game analysis powered by Stockfish running on a VPS, with two switchable
+interfaces styled after Chess.com and Lichess. No account and no analysis quota.
 
 **Live site:** https://anal.coobyk.com
 
 ## Features
 
-- **Game review** — analyse every move with Stockfish and get accuracy scores, move classifications
+- **Game review** — analyse every position with Stockfish and get accuracy scores, move classifications
   (Brilliant, Great, Best, Excellent, Good, Inaccuracy, Mistake, Blunder, Book, Forced), an evaluation graph and
   key moments.
-- **Live engine** — Stockfish 17.1 running in a Web Worker with MultiPV (1–3 lines), adjustable depth, principal
-  variations and best-move arrows. Uses the multi-threaded WASM build when cross-origin isolation is available
-  and falls back to the single-threaded build otherwise.
+- **Live engine** — the VPS Stockfish pool evaluates the current position with MultiPV (1–3 lines), adjustable
+  depth, principal variations and a best-move arrow. Live updates stream over Server-Sent Events.
+- **Two interface styles** — switch between a Chess.com-style dark interface and a Lichess-style light
+  interface from the header or Settings; the choice persists in `localStorage`.
 - **Board interaction** — drag or click pieces, legal-move highlights, promotion picker, board flip, keyboard
   navigation (`←`/`→`, `F`), captured pieces and material count.
 - **Imports** — paste a PGN, upload a `.pgn` file, load a Lichess or Chess.com game link, load a FEN position, or
   pick one of the built-in famous games.
 - **Opening explorer** — local opening-book naming for positions (Lichess `chess-openings` dataset) plus live
   Lichess Masters and Lichess community explorer lookups.
-- **Play vs Stockfish** — play games against the engine at several strength levels, with hints, undo, resign and
-  one-click hand-off to full game analysis.
-- **Board editor** — set up any position visually or via FEN, tune side to move and castling rights, then send it
-  straight to analysis.
-- **Settings** — dark/light theme, four board themes, coordinates, legal moves, piece animation, sound and engine
-  defaults. Settings and the last loaded game persist in `localStorage`.
+- **Settings** — interface style, coordinates, legal moves, piece animation, sound and engine defaults. Settings
+  and the last loaded game persist in `localStorage`.
 
 ## Tech stack
 
 - React 18 + TypeScript + Vite
 - [`chess.js`](https://github.com/jhlywa/chess.js) for move generation and PGN parsing
-- [`stockfish`](https://www.npmjs.com/package/stockfish) 17.1 WASM (lite builds)
+- [`lucide-react`](https://lucide.dev/) icons
 - Cloudflare Pages static hosting + Pages Functions (`/api/import`)
+- Cloudflare Worker (`husschess-proxy`) serving `anal.coobyk.com` and proxying `/engine-api/*` to the VPS
+- Stockfish service (`server/engine.mjs`) on the VPS, exposed through Tailscale Funnel
 - Opening names generated from [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings)
 - Piece art: cburnett SVGs from [lichess-org/lila](https://github.com/lichess-org/lila)
 
@@ -46,8 +45,26 @@ bun run build     # type-check + production build into dist/
 bun run preview   # serve the production build locally
 ```
 
-`prebuild` runs `scripts/copy-engine.mjs`, which copies the Stockfish WASM/JS files and writes
-`public/engine/manifest.json` from `node_modules/stockfish`.
+Live analysis calls `/engine-api/*` on the same origin. During `bun run dev` you can point Vite at the VPS
+service with a proxy, or test against the deployed site at https://anal.coobyk.com.
+
+### Engine service (VPS)
+
+`server/engine.mjs` is a small dependency-free Node HTTP service that keeps a pool of Stockfish processes
+(`/home/servitrum/.local/share/husschess/stockfish` + NNUE) and exposes:
+
+- `GET /health` — engine name, pool size and threads per engine
+- `GET /analyze?fen=…&depth=…&multipv=…` — plain JSON evaluation
+- `GET /analyze?fen=…&depth=…&multipv=…&stream=1` — Server-Sent Events (`lines` updates, then `final`)
+
+It listens on `127.0.0.1:8787` via the `husschess-engine.service` user systemd unit. Tailscale Funnel publishes it
+at `https://vmd214973.tail18bdfc.ts.net:8443/engine`, and the Cloudflare Worker proxies `/engine-api/*` to that URL.
+
+```bash
+# on the VPS
+systemctl --user status husschess-engine
+tailscale funnel status
+```
 
 ### Game URL imports
 
@@ -72,15 +89,11 @@ bun run build
 wrangler pages deploy dist --project-name husschess --branch=main
 ```
 
-`public/_headers` sets `Cross-Origin-Opener-Policy: same-origin` and
-`Cross-Origin-Embedder-Policy: require-corp` so `SharedArrayBuffer` is available for the multi-threaded engine,
-plus long-lived caching for engine and asset files.
-
 ### Custom domain
 
 `anal.coobyk.com` is served by a small Worker (`worker/index.js`, project `husschess-proxy`) that proxies to
-`https://husschess.pages.dev` and passes through the Pages headers, including COOP/COEP. The Worker owns the
-custom domain, so Cloudflare creates the DNS record automatically:
+`https://husschess.pages.dev`, passes requests through, and proxies `/engine-api/*` to the VPS engine service. The
+Worker owns the custom domain, so Cloudflare creates the DNS record automatically:
 
 ```bash
 bun run deploy:proxy
@@ -93,4 +106,4 @@ bun run deploy:proxy
 This workaround is needed because Pages custom domains added through the REST API do not create their DNS
 record, and Wrangler's OAuth scopes do not include DNS edit. If a DNS-enabled API token is available, the Worker
 can be dropped and `anal.coobyk.com` can instead be added as a Pages custom domain with a CNAME to
-`husschess.pages.dev`.
+`husschess.pages.dev` (keeping `/engine-api/*` routed to the VPS some other way).

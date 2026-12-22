@@ -6,16 +6,20 @@ export default defineConfig({
     server: {
         host: "127.0.0.1",
         port: 5173,
-        headers: {
-            "Cross-Origin-Opener-Policy": "same-origin",
-            "Cross-Origin-Embedder-Policy": "require-corp"
+        proxy: {
+            "/engine-api": {
+                target: "https://anal.coobyk.com",
+                changeOrigin: true
+            },
+            "/api": {
+                target: "https://anal.coobyk.com",
+                changeOrigin: true
+            }
         }
     },
     preview: {
-        headers: {
-            "Cross-Origin-Opener-Policy": "same-origin",
-            "Cross-Origin-Embedder-Policy": "require-corp"
-        }
+        host: "127.0.0.1",
+        port: 4173
     },
     build: {
         target: "es2022",
