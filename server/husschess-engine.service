@@ -13,6 +13,8 @@ Environment=THREADS=5
 Restart=always
 RestartSec=2
 Nice=5
+# Outrank the Fishnet client cgroup so local analysis gets the CPU it needs
+CPUWeight=500
 
 [Install]
 WantedBy=default.target

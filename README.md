@@ -62,6 +62,11 @@ the six vCPU threads for the rest of the VPS. Both values can be overridden thro
 have a 30s watchdog (`SEARCH_TIMEOUT_MS`) that sends `stop` if no `bestmove` arrives, and each request is logged
 with its start, completion or early close.
 
+Because both the engine and the Fishnet client run as systemd user services, their cgroup CPU weights matter more
+than process nice values. The engine unit sets `CPUWeight=500` and a drop-in for `fishnet.service`
+(`server/fishnet-low-cpu.conf`, installed at `~/.config/systemd/user/fishnet.service.d/10-low-cpu.conf` with
+`CPUWeight=20`) keeps Fishnet from taking half the VPS CPU during local searches.
+
 Live analysis and game review first check Lichess's public `cloud-eval` database through a throttled,
 memoized client (`src/lib/cloudEval.ts`) and race it against the VPS stream. Cloud hits satisfying the
 requested depth and line count return instantly and cancel the VPS search; misses, shallow results and errors
