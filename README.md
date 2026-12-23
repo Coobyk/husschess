@@ -111,8 +111,15 @@ PGN when automatic import is unavailable.
 
 ## Deployment
 
-The site is deployed to Cloudflare Pages as project `husschess` with `dist` as the asset directory and `functions/`
-as the Pages Functions directory:
+Every push to `main` is built and deployed to Cloudflare Pages by
+[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml). It needs two repository secrets:
+
+- `CLOUDFLARE_API_TOKEN` — an API token with **Account → Cloudflare Pages → Edit** (create one at
+  <https://dash.cloudflare.com/profile/api-tokens>).
+- `CLOUDFLARE_ACCOUNT_ID` — the Cloudflare account id that owns the `husschess` Pages project.
+
+To deploy by hand, the site is project `husschess` on Cloudflare Pages with `dist` as the asset directory and
+`functions/` as the Pages Functions directory:
 
 ```bash
 bun run build

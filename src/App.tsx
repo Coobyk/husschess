@@ -695,6 +695,15 @@ export default function App() {
         }
     };
 
+    const copyPgn = async () => {
+        try {
+            await navigator.clipboard.writeText(game.pgn);
+            showToast("PGN copied to clipboard");
+        } catch {
+            showToast("Couldn't copy PGN");
+        }
+    };
+
     const downloadPgn = () => {
         try {
             const blob = new Blob([game.pgn], { type: "application/x-chess-pgn" });
@@ -833,6 +842,7 @@ export default function App() {
                         }}
                         onFlip={() => setOrientation((o) => (o === "w" ? "b" : "w"))}
                         onCopyFen={copyFen}
+                        onCopyPgn={copyPgn}
                         onDownloadPgn={downloadPgn}
                     />
 

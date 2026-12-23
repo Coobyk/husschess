@@ -6,6 +6,7 @@ import {
     Clipboard,
     Download,
     FlipVertical2,
+    ListOrdered,
     Pause,
     Play
 } from "./icons";
@@ -48,6 +49,7 @@ interface Props {
     onToggleReplay: () => void;
     onFlip: () => void;
     onCopyFen: () => void;
+    onCopyPgn: () => void;
     onDownloadPgn: () => void;
 }
 
@@ -124,6 +126,7 @@ export function BoardArea(props: Props) {
         onToggleReplay,
         onFlip,
         onCopyFen,
+        onCopyPgn,
         onDownloadPgn
     } = props;
 
@@ -182,6 +185,9 @@ export function BoardArea(props: Props) {
                     </button>
                     <button type="button" onClick={onCopyFen} title="Copy FEN" aria-label="Copy FEN">
                         <Clipboard size={17} />
+                    </button>
+                    <button type="button" onClick={onCopyPgn} title="Copy PGN" aria-label="Copy PGN">
+                        <ListOrdered size={17} />
                     </button>
                     <button type="button" onClick={onDownloadPgn} title="Download PGN" aria-label="Download PGN">
                         <Download size={17} />
