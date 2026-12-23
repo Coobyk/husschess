@@ -157,6 +157,24 @@ export function SettingsDialog({ open, settings, engineInfo, onChange, onClose }
                             </span>
                         </div>
                     </section>
+
+                    <section className="settings-section">
+                        <h3>
+                            <Eye size={16} /> Explanations
+                        </h3>
+                        <ToggleRow
+                            label="Explain blunders & mistakes"
+                            description="Show the eval swing, the pawns given away and the reply it allows"
+                            checked={settings.explainBlunders}
+                            onChange={(v) => onChange({ explainBlunders: v })}
+                        />
+                        <ToggleRow
+                            label="Explain brilliant moves"
+                            description="Show why the sacrifice holds, with the engine's follow-up line"
+                            checked={settings.explainBrilliants}
+                            onChange={(v) => onChange({ explainBrilliants: v })}
+                        />
+                    </section>
                 </div>
             </div>
         </div>

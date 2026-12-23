@@ -45,6 +45,8 @@ interface Props {
     onPlayUci: (uci: string) => void;
     reviewDepth: number;
     onReviewDepthChange: (depth: number) => void;
+    explainBlunders: boolean;
+    explainBrilliants: boolean;
     reviewRunning: boolean;
     reviewError: string | null;
     onStartReview: () => void;
@@ -113,6 +115,8 @@ export function AnalysisPanel(props: Props) {
         onPlayUci,
         reviewDepth,
         onReviewDepthChange,
+        explainBlunders,
+        explainBrilliants,
         reviewRunning,
         reviewError,
         onStartReview,
@@ -139,7 +143,16 @@ export function AnalysisPanel(props: Props) {
     const body = (
         <>
             {panelTab === "engine" && enginePanel}
-            {panelTab === "report" && <ReportPanel game={game} report={report} currentPly={ply} onSelectPly={onSelectPly} />}
+            {panelTab === "report" && (
+                <ReportPanel
+                    game={game}
+                    report={report}
+                    currentPly={ply}
+                    onSelectPly={onSelectPly}
+                    explainBlunders={explainBlunders}
+                    explainBrilliants={explainBrilliants}
+                />
+            )}
             {panelTab === "moves" && <MoveList game={game} ply={ply} report={report} onSelectPly={onSelectPly} />}
             {panelTab === "explorer" && <ExplorerPanel fen={fen} onPlayUci={onPlayUci} />}
         </>

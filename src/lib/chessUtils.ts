@@ -77,6 +77,32 @@ export function materialForWhite(fen: string): number {
 }
 
 /** Convert a UCI move (e2e4, e7e8q) to SAN in the given position. */
+/** Convert an engine principal variation into numbered SAN segments. */
+export function pvToSan(fen: string, pv: string[], max = 4): string[] {
+    const out: string[] = [];
+    try {
+        const chess = new Chess(fen);
+        const parts = fen.split(" ");
+        let turn: Color = parts[1] === "b" ? "b" : "w";
+        let number = Number(parts[5] || 1) || 1;
+        for (const uci of pv.slice(0, max)) {
+            if (!uci || uci.length < 4) break;
+            const move = chess.move({
+                from: uci.slice(0, 2),
+                to: uci.slice(2, 4),
+                promotion: uci.length > 4 ? uci[4] : undefined
+            });
+            if (!move) break;
+            out.push(`${turn === "w" ? `${number}.` : `${number}…`} ${move.san}`);
+            if (turn === "b") number++;
+            turn = turn === "w" ? "b" : "w";
+        }
+    } catch {
+        // ignore malformed lines
+    }
+    return out;
+}
+
 export function uciToSan(fen: string, uci: string): string | null {
     if (!uci || uci.length < 4) return null;
     try {

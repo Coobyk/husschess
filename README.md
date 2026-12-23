@@ -9,8 +9,9 @@ a PGN or a FEN and the review starts by itself. No account and no analysis quota
 
 - **Game review** — analyse every position with Stockfish and get accuracy scores, move classifications
   (Brilliant, Great, Best, Excellent, Good, Inaccuracy, Mistake, Blunder, Book, Forced), an evaluation graph and
-  key moments. Mistakes and blunders come with a plain-language reason: the eval swing, how much material the
-  move gives away, and the reply it allows.
+  key moments. Blunders and mistakes explain themselves (eval swing, pawns given away, the reply it allows) and
+  so do brilliants (why the sacrifice holds, with the engine's follow-up line) — both explanations can be turned
+  off in Settings.
 - **Live engine** — the VPS Stockfish pool evaluates the current position with MultiPV (1–3 lines), adjustable
   depth, principal variations and a best-move arrow. Live updates stream over Server-Sent Events.
 - **Board interaction** — drag or click pieces, legal-move highlights, promotion picker, board flip, keyboard

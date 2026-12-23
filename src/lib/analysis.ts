@@ -4,6 +4,7 @@ import {
     PIECE_VALUES,
     START_FEN,
     formatEval,
+    pvToSan,
     evalValueWhite,
     legalMovesFrom,
     lookupOpening,
@@ -89,6 +90,8 @@ function classifyMove(
     }
 
     const isTop = !!bestUci && (bestUci === playedUci || bestSan === move.san);
+    const opponentBest = afterLine?.pv[0] ?? after?.bestMove;
+    const sacrifice = isTop && !move.promotion && isSacrifice(fenBefore, move.fenAfter, mover, opponentBest);
     let classification: Classification;
 
     if (move.isMate) {
@@ -100,10 +103,8 @@ function classifyMove(
     } else if (isTop) {
         const afterEval = lineEvalForMover(afterLine ?? undefined, mover);
         const beforeEval = lineEvalForMover(beforeLine ?? undefined, mover);
-        const opponentBest = afterLine?.pv[0] ?? after?.bestMove;
 
         // Brilliant: a sound sacrifice that keeps at least a clear advantage.
-        const sacrifice = !move.promotion && isSacrifice(fenBefore, move.fenAfter, mover, opponentBest);
         if (sacrifice && afterEval !== null && afterEval >= 100 && (beforeEval === null || beforeEval <= 900)) {
             classification = "brilliant";
         } else {
@@ -136,6 +137,7 @@ function classifyMove(
         accuracy,
         loss,
         playedSan: move.san,
+        sacrifice,
         bestSan,
         bestUci,
         evalBefore: beforeLine,
@@ -191,6 +193,25 @@ export function buildReport(
 }
 
 /** Pick the key moments for the report summary (worst moves first). */
+/** Why a brilliant move works: the sacrifice and the line that justifies it. */
+export function explainBrilliantMove(game: GameData, analysis: MoveAnalysis): string | null {
+    if (analysis.classification !== "brilliant") return null;
+    const move = game.moves[analysis.moveIndex];
+    if (!move) return null;
+
+    const parts: string[] = ["A sound sacrifice: material goes, the advantage does not."];
+    const before = analysis.evalBefore;
+    const after = analysis.evalAfter;
+    if (before && after) {
+        parts.push(
+            `Eval (White's view) ${formatEval(before.whiteType, before.whiteScore)} → ${formatEval(after.whiteType, after.whiteScore)}.`
+        );
+    }
+    const line = after?.pv?.length ? pvToSan(move.fenAfter, after.pv, 4) : [];
+    if (line.length) parts.push(`Stockfish continues ${line.join(" ")}.`);
+    return parts.join(" ");
+}
+
 /**
  * Plain-language reason for a losing move: how far the evaluation fell and what
  * the opponent gets to play instead.
@@ -234,10 +255,14 @@ export function explainLosingMove(game: GameData, analysis: MoveAnalysis): strin
 }
 
 export function getKeyMoments(report: GameReport): MoveAnalysis[] {
-    return [...report.moves]
+    const losses = report.moves
         .filter((m) => m.loss >= 5 && m.classification !== "book" && m.classification !== "forced")
         .sort((a, b) => b.loss - a.loss)
         .slice(0, 6);
+    const brilliants = report.moves.filter((m) => m.classification === "brilliant").slice(0, 3);
+    const picked = new Set(losses.map((m) => m.moveIndex));
+    const all = [...losses, ...brilliants.filter((m) => !picked.has(m.moveIndex))];
+    return all.sort((a, b) => a.moveIndex - b.moveIndex);
 }
 
 export function formatLoss(loss: number): string {

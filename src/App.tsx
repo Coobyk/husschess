@@ -37,7 +37,9 @@ const DEFAULT_SETTINGS: Settings = {
     engineEnabled: true,
     engineDepth: 16,
     engineLines: 2,
-    reviewDepth: 16
+    reviewDepth: 16,
+    explainBlunders: true,
+    explainBrilliants: true
 };
 
 function loadSettings(): Settings {
@@ -812,6 +814,8 @@ export default function App() {
                         onPlayUci={handlePlayUci}
                         reviewDepth={settings.reviewDepth}
                         onReviewDepthChange={(d) => updateSettings({ reviewDepth: d })}
+                        explainBlunders={settings.explainBlunders}
+                        explainBrilliants={settings.explainBrilliants}
                         reviewRunning={reviewRunning}
                         reviewError={reviewError}
                         onStartReview={() => startReview(game)}

@@ -72,6 +72,8 @@ export interface MoveAnalysis {
     /** Win-probability loss in percentage points (0..100). */
     loss: number;
     playedSan: string;
+    /** True when the move gives up material on purpose and still holds. */
+    sacrifice?: boolean;
     bestSan?: string;
     bestUci?: string;
     evalBefore: EngineLine | null;
@@ -97,6 +99,8 @@ export interface Settings {
     engineDepth: number;
     engineLines: number;
     reviewDepth: number;
+    explainBlunders: boolean;
+    explainBrilliants: boolean;
 }
 
 export interface SearchOptions {

@@ -1,7 +1,7 @@
 import { BookOpen, BarChart3, ChevronRight, Sparkles, Target } from "lucide-react";
 import type { GameData, GameReport, Classification } from "../types";
 import { CLASSIFICATION_META, CLASSIFICATION_ORDER } from "../lib/classifications";
-import { explainLosingMove, getKeyMoments } from "../lib/analysis";
+import { explainBrilliantMove, explainLosingMove, getKeyMoments } from "../lib/analysis";
 import { ClassificationIcon } from "./ClassificationIcon";
 import { EvalGraph } from "./EvalGraph";
 
@@ -10,6 +10,8 @@ interface Props {
     report: GameReport | null;
     currentPly: number;
     onSelectPly: (ply: number) => void;
+    explainBlunders: boolean;
+    explainBrilliants: boolean;
 }
 
 function accuracyTone(acc: number): string {
@@ -65,7 +67,7 @@ function CountGrid({
     );
 }
 
-export function ReportPanel({ game, report, currentPly, onSelectPly }: Props) {
+export function ReportPanel({ game, report, currentPly, onSelectPly, explainBlunders, explainBrilliants }: Props) {
     if (!report) {
         return (
             <div className="report-empty">
@@ -165,7 +167,16 @@ export function ReportPanel({ game, report, currentPly, onSelectPly }: Props) {
                         {keyMoments.map((m) => {
                             const move = game.moves[m.moveIndex];
                             const moveLabel = `${move.moveNumber}${move.color === "w" ? "." : "…"} ${m.playedSan}`;
-                            const why = explainLosingMove(game, m);
+                            const why =
+                                m.classification === "brilliant"
+                                    ? explainBrilliants
+                                        ? explainBrilliantMove(game, m)
+                                        : null
+                                    : m.classification === "blunder" || m.classification === "mistake"
+                                      ? explainBlunders
+                                          ? explainLosingMove(game, m)
+                                          : null
+                                      : null;
                             return (
                                 <button
                                     type="button"
@@ -177,7 +188,10 @@ export function ReportPanel({ game, report, currentPly, onSelectPly }: Props) {
                                     <span className="key-moment-main">
                                         <span className="key-moment-move">{moveLabel}</span>
                                         <span className="key-moment-detail">
-                                            {CLASSIFICATION_META[m.classification].label} · −{m.loss.toFixed(1)}% win probability lost
+                                            {CLASSIFICATION_META[m.classification].label}
+                                            {m.classification === "brilliant"
+                                                ? " · sound sacrifice"
+                                                : ` · −${m.loss.toFixed(1)}% win probability lost`}
                                             {m.bestSan && m.bestSan !== m.playedSan ? ` · best was ${m.bestSan}` : ""}
                                         </span>
                                         {why && <span className="key-moment-why">{why}</span>}
