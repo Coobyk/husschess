@@ -12,6 +12,7 @@ interface Props {
     onSelectPly: (ply: number) => void;
     explainBlunders: boolean;
     explainBrilliants: boolean;
+    engineName: string;
 }
 
 function accuracyTone(acc: number): string {
@@ -67,7 +68,7 @@ function CountGrid({
     );
 }
 
-export function ReportPanel({ game, report, currentPly, onSelectPly, explainBlunders, explainBrilliants }: Props) {
+export function ReportPanel({ game, report, currentPly, onSelectPly, explainBlunders, explainBrilliants, engineName }: Props) {
     if (!report) {
         return (
             <div className="report-empty">
@@ -226,7 +227,7 @@ export function ReportPanel({ game, report, currentPly, onSelectPly, explainBlun
                 )}
             </div>
             <div className="report-footnote muted small">
-                {totalMoves} plies analysed with Stockfish 17.1 Lite at depth {report.depth}. Accuracy is based on expected
+                {totalMoves} plies analysed with {engineName} at depth {report.depth}. Accuracy is based on expected
                 win-probability loss per move.
             </div>
         </div>

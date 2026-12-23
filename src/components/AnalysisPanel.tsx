@@ -151,6 +151,7 @@ export function AnalysisPanel(props: Props) {
                     onSelectPly={onSelectPly}
                     explainBlunders={explainBlunders}
                     explainBrilliants={explainBrilliants}
+                    engineName={engineInfo?.name || "Stockfish"}
                 />
             )}
             {panelTab === "moves" && <MoveList game={game} ply={ply} report={report} onSelectPly={onSelectPly} />}
