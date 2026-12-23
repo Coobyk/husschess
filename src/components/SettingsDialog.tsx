@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Cpu, Eye, Settings as SettingsIcon, Volume2, X } from "lucide-react";
+import { Cpu, Eye, Settings as SettingsIcon, Volume2, X } from "./icons";
 import type { Settings } from "../types";
 import type { EngineInfo } from "../lib/engine";
 

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link2, Loader2, User } from "lucide-react";
+import { Link2, Loader2, User } from "./icons";
 import type { GameData } from "../types";
 import { gameFromPgn, normalizeFenInput } from "../lib/chessUtils";
 

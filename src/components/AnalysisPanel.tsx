@@ -6,7 +6,7 @@ import {
     ListOrdered,
     Sparkles,
     X
-} from "lucide-react";
+} from "./icons";
 import type { EngineLine, GameData, GameReport } from "../types";
 import type { EngineInfo } from "../lib/engine";
 import { formatEval } from "../lib/chessUtils";

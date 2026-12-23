@@ -8,7 +8,7 @@ import {
     FlipVertical2,
     Pause,
     Play
-} from "lucide-react";
+} from "./icons";
 import type { Classification, Color } from "../types";
 import { Board } from "./Board";
 import { EvalBar } from "./EvalBar";

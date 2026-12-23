@@ -1,4 +1,4 @@
-import { BookOpen, BarChart3, ChevronRight, Sparkles, Target } from "lucide-react";
+import { BookOpen, BarChart3, ChevronRight, Sparkles, Target } from "./icons";
 import type { GameData, GameReport, Classification } from "../types";
 import { CLASSIFICATION_META, CLASSIFICATION_ORDER } from "../lib/classifications";
 import { explainMove, getKeyMoments } from "../lib/analysis";

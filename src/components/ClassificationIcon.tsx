@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen } from "lucide-react";
+import { ArrowRight, BookOpen } from "./icons";
 import type { Classification } from "../types";
 import { CLASSIFICATION_META } from "../lib/classifications";
 

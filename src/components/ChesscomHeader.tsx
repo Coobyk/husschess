@@ -1,4 +1,4 @@
-import { Github, Settings, User } from "lucide-react";
+import { Github, Settings, User } from "./icons";
 import type { PanelTab } from "./AnalysisPanel";
 
 interface Props {

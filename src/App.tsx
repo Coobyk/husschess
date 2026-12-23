@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Chess } from "chess.js";
-import { ExternalLink, Loader2 } from "lucide-react";
+import { ExternalLink, Loader2 } from "./components/icons";
 import type { Color, EngineLine, GameData, GameReport, GameMove, PositionEval, Settings } from "./types";
 import {
     START_FEN,

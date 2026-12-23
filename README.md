@@ -142,6 +142,8 @@ can be dropped and `anal.coobyk.com` can instead be added as a Pages custom doma
 
 The application code is released under the [MIT License](LICENSE).
 
+Icons come from [LunIcons](https://lunicons.app) and are used under a personal LunIcons license.
+
 Bundled third-party assets keep their own licenses: the cburnett piece set comes from
 [lichess-org/lila](https://github.com/lichess-org/lila) and is GPL-3.0, the opening names come from
 [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (CC0), and Stockfish, chess.js and

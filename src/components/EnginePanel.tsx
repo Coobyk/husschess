@@ -1,4 +1,4 @@
-import { ChevronRight, Cpu, Loader2, Power, SlidersHorizontal } from "lucide-react";
+import { ChevronRight, Cpu, Loader2, Power, SlidersHorizontal } from "./icons";
 import type { EngineLine } from "../types";
 import type { EngineInfo } from "../lib/engine";
 import { formatEval, uciPvToSan } from "../lib/chessUtils";

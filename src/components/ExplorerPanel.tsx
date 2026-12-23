@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { BookOpen, ExternalLink, Loader2, RefreshCw } from "lucide-react";
+import { BookOpen, ExternalLink, Loader2, RefreshCw } from "./icons";
 import { sideToMove } from "../lib/chessUtils";
 
 interface ExplorerMove {
