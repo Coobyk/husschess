@@ -14,8 +14,10 @@ a PGN or a FEN and the review starts by itself. No account and no analysis quota
   depth, principal variations and a best-move arrow. Live updates stream over Server-Sent Events.
 - **Board interaction** — drag or click pieces, legal-move highlights, promotion picker, board flip, keyboard
   navigation (`←`/`→`, `F`), captured pieces and material count.
-- **One input** — a single field at the top of the page takes a Lichess game link, a PGN or a FEN; the kind is
-  detected from what you paste and the game review starts automatically.
+- **One input** — a single field at the top of the page takes a Lichess game link, a Lichess username, a PGN or a
+  FEN; the kind is detected from what you paste and the game review starts automatically.
+- **Username search** — type a Lichess username to list that player's recent games (opponents, ratings, result,
+  speed, date, ECO) and open any of them straight into a review.
 - **Opening explorer** — local opening-book naming for positions (Lichess `chess-openings` dataset) plus live
   Lichess Masters and Lichess community explorer lookups.
 - **Settings** — coordinates, legal moves, piece animation, sound and engine defaults. Settings and the last

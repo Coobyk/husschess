@@ -741,7 +741,7 @@ export default function App() {
                 {emptyState ? (
                     <div className="cc-empty">
                         <h1>Analyse a game</h1>
-                        <p>Paste a Lichess link, a PGN, or a FEN — everything is detected automatically.</p>
+                        <p>Paste a Lichess link, type a username, or drop in a PGN or FEN — everything is detected.</p>
                         <PasteBar onLoadGame={loadGameFromImport} onLoadFen={loadFen} />
                     </div>
                 ) : null}
