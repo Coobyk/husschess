@@ -1834,6 +1834,9 @@ input[type="range"]::-moz-range-thumb {
 .class-icon-text {
     line-height: 1;
     display: inline-block;
+    font-weight: 900;
+    letter-spacing: -0.03em;
+    transform: translateY(0.5px);
 }
 .eval-graph-wrap {
     background: var(--panel-2);
