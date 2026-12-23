@@ -1790,6 +1790,10 @@ input[type="range"]::-moz-range-thumb {
     font-size: 12px;
     font-weight: 750;
     margin-bottom: 6px;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 .count-list {
     display: flex;

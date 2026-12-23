@@ -142,8 +142,8 @@ export function ReportPanel({ game, report, currentPly, onSelectPly }: Props) {
                     <Sparkles size={15} /> Move classification
                 </div>
                 <div className="count-grid">
-                    <CountGrid counts={report.counts.white} label="White" color="w" />
-                    <CountGrid counts={report.counts.black} label="Black" color="b" />
+                    <CountGrid counts={report.counts.white} label={playerName(game, "w")} color="w" />
+                    <CountGrid counts={report.counts.black} label={playerName(game, "b")} color="b" />
                 </div>
             </div>
 
