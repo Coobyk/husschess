@@ -27,22 +27,12 @@ const PAD_X = 10;
 const PAD_TOP = 14;
 const PAD_BOTTOM = 20;
 
-function smoothPath(points: { x: number; y: number }[]): string {
-    if (!points.length) return "";
-    if (points.length === 1) return `M ${points[0].x} ${points[0].y}`;
-    let d = `M ${points[0].x.toFixed(2)} ${points[0].y.toFixed(2)}`;
-    for (let i = 0; i < points.length - 1; i++) {
-        const p0 = points[i];
-        const p1 = points[i + 1];
-        const prev = points[i - 1] ?? p0;
-        const next = points[i + 2] ?? p1;
-        const cp1x = p0.x + (p1.x - prev.x) / 6;
-        const cp1y = p0.y + (p1.y - prev.y) / 6;
-        const cp2x = p1.x - (next.x - p0.x) / 6;
-        const cp2y = p1.y - (next.y - p0.y) / 6;
-        d += ` C ${cp1x.toFixed(2)} ${cp1y.toFixed(2)}, ${cp2x.toFixed(2)} ${cp2y.toFixed(2)}, ${p1.x.toFixed(2)} ${p1.y.toFixed(2)}`;
-    }
-    return d;
+/**
+ * Straight segments through the exact evaluations. No spline or smoothing, so the
+ * line never claims a value that the engine did not actually return.
+ */
+function evalPath(points: { x: number; y: number }[]): string {
+    return points.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join(" ");
 }
 
 export function EvalGraph({ game, report, currentPly, onSelectPly }: Props) {
@@ -70,7 +60,7 @@ export function EvalGraph({ game, report, currentPly, onSelectPly }: Props) {
         });
     }, [game, report]);
 
-    const linePath = useMemo(() => smoothPath(points), [points]);
+    const linePath = useMemo(() => evalPath(points), [points]);
     const areaPath = useMemo(() => {
         if (points.length < 2) return "";
         const base = PAD_TOP + 0.5 * (H - PAD_TOP - PAD_BOTTOM);
@@ -152,7 +142,27 @@ export function EvalGraph({ game, report, currentPly, onSelectPly }: Props) {
                 <rect x="0" y={midY} width={W} height={H - PAD_BOTTOM - midY} fill="url(#graphBlackFill)" />
                 <line x1={PAD_X} x2={W - PAD_X} y1={midY} y2={midY} stroke="rgba(255,255,255,0.16)" strokeWidth="1" strokeDasharray="4 5" />
                 <path d={areaPath} fill="none" />
-                <path d={linePath} fill="none" stroke="#e6edf6" strokeWidth="2.1" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+                <path
+                    d={linePath}
+                    fill="none"
+                    stroke="#e6edf6"
+                    strokeWidth="2"
+                    strokeLinejoin="miter"
+                    strokeLinecap="butt"
+                    vectorEffect="non-scaling-stroke"
+                />
+                {points.map((p) =>
+                    p.ply === currentPly ? null : (
+                        <circle
+                            key={p.ply}
+                            cx={p.x}
+                            cy={p.y}
+                            r="1.9"
+                            fill="#e6edf6"
+                            opacity={0.7}
+                        />
+                    )
+                )}
                 {hoverPly !== null && active && (
                     <line
                         x1={active.x}
