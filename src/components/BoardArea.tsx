@@ -7,8 +7,7 @@ import {
     Download,
     FlipVertical2,
     Pause,
-    Play,
-    Upload
+    Play
 } from "lucide-react";
 import type { Classification, Color } from "../types";
 import { Board } from "./Board";
@@ -23,7 +22,6 @@ export interface StagePlayer {
 }
 
 interface Props {
-    variant: "chesscom" | "lichess";
     fen: string;
     orientation: Color;
     lastMove: { from: string; to: string } | null;
@@ -51,7 +49,6 @@ interface Props {
     onFlip: () => void;
     onCopyFen: () => void;
     onDownloadPgn: () => void;
-    onImport: () => void;
 }
 
 function CapturedPieces({ captured, color, material }: { captured: string[]; color: Color; material: number }) {
@@ -99,32 +96,8 @@ function ChesscomPlayer({
     );
 }
 
-function LichessPlayer({
-    player,
-    active,
-    check
-}: {
-    player: StagePlayer;
-    active: boolean;
-    check?: boolean;
-}) {
-    return (
-        <div className={`li-player ${active ? "li-player-active" : ""}`}>
-            <div className="li-player-left">
-                <span className={`li-player-color li-player-color-${player.color}`} />
-                <span className="li-player-name">{player.name}</span>
-                {player.rating && <span className="li-player-rating">({player.rating})</span>}
-                <CapturedPieces captured={player.captured} color={player.color} material={player.advantage} />
-                {check && <span className="li-check">Check</span>}
-            </div>
-            <span className="li-player-time">{active ? "to move" : ""}</span>
-        </div>
-    );
-}
-
 export function BoardArea(props: Props) {
     const {
-        variant,
         fen,
         orientation,
         lastMove,
@@ -151,12 +124,11 @@ export function BoardArea(props: Props) {
         onToggleReplay,
         onFlip,
         onCopyFen,
-        onDownloadPgn,
-        onImport
+        onDownloadPgn
     } = props;
 
     const board = (
-        <div className={variant === "lichess" ? "li-board-shell" : "cc-board-shell"}>
+        <div className="cc-board-shell">
             <Board
                 fen={fen}
                 orientation={orientation}
@@ -171,62 +143,6 @@ export function BoardArea(props: Props) {
             />
         </div>
     );
-
-    if (variant === "lichess") {
-        return (
-            <div className="li-board-area">
-                <LichessPlayer player={topPlayer} active={turn === topPlayer.color} />
-                <div className="li-board-row">
-                    <EvalBar type={evalType} whiteScore={evalScore} orientation={orientation} />
-                    {board}
-                </div>
-                <LichessPlayer player={bottomPlayer} active={turn === bottomPlayer.color} check={inCheck} />
-                <div className="li-underboard">
-                    <div className="li-move-controls">
-                        <button type="button" onClick={onFirst} disabled={ply === 0} title="First move (Home)" aria-label="First move">
-                            <ChevronFirst size={18} />
-                        </button>
-                        <button type="button" onClick={onPrev} disabled={ply === 0} title="Previous move (←)" aria-label="Previous move">
-                            <ChevronLeft size={18} />
-                        </button>
-                        <button type="button" onClick={onNext} disabled={ply >= totalMoves} title="Next move (→)" aria-label="Next move">
-                            <ChevronRight size={18} />
-                        </button>
-                        <button type="button" onClick={onLast} disabled={ply >= totalMoves} title="Last move (End)" aria-label="Last move">
-                            <ChevronLast size={18} />
-                        </button>
-                        <button
-                            type="button"
-                            className={autoReplay ? "active" : ""}
-                            onClick={onToggleReplay}
-                            disabled={totalMoves === 0}
-                            title={autoReplay ? "Pause replay" : "Replay game"}
-                            aria-label={autoReplay ? "Pause replay" : "Replay game"}
-                        >
-                            {autoReplay ? <Pause size={17} /> : <Play size={17} />}
-                        </button>
-                    </div>
-                    <div className="li-move-count">
-                        {ply} / {totalMoves}
-                    </div>
-                    <div className="li-underboard-actions">
-                        <button type="button" onClick={onFlip} title="Flip board (F)">
-                            <FlipVertical2 size={15} /> Flip
-                        </button>
-                        <button type="button" onClick={onCopyFen} title="Copy FEN">
-                            <Clipboard size={15} /> FEN
-                        </button>
-                        <button type="button" onClick={onDownloadPgn} title="Download PGN">
-                            <Download size={15} /> PGN
-                        </button>
-                        <button type="button" onClick={onImport} title="Import a game">
-                            <Upload size={15} /> Import
-                        </button>
-                    </div>
-                </div>
-            </div>
-        );
-    }
 
     return (
         <div className="cc-board-area">

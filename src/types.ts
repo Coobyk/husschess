@@ -88,10 +88,7 @@ export interface GameReport {
     createdAt: number;
 }
 
-export type InterfaceStyle = "chesscom" | "lichess";
-
 export interface Settings {
-    ui: InterfaceStyle;
     showCoords: boolean;
     showLegal: boolean;
     animation: boolean;

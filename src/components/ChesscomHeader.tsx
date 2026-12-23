@@ -1,16 +1,14 @@
-import { ArrowLeft, Github, Search, Settings, Upload, User } from "lucide-react";
+import { Github, Settings, User } from "lucide-react";
 import type { PanelTab } from "./AnalysisPanel";
 
 interface Props {
     panelTab: PanelTab;
     onSelectTab: (tab: PanelTab) => void;
-    onOpenImport: () => void;
     onOpenSettings: () => void;
-    onSwitchUi: () => void;
-    gameLabel: string;
+    minimal?: boolean;
 }
 
-export function ChesscomHeader({ panelTab, onSelectTab, onOpenImport, onOpenSettings, onSwitchUi, gameLabel }: Props) {
+export function ChesscomHeader({ panelTab, onSelectTab, onOpenSettings, minimal = false }: Props) {
     return (
         <>
             <header className="cc-topbar">
@@ -20,6 +18,7 @@ export function ChesscomHeader({ panelTab, onSelectTab, onOpenImport, onOpenSett
                         <span className="cc-brand-word">HUSSCHESS</span>
                     </button>
 
+                    {!minimal && (
                     <nav className="cc-nav" aria-label="Main">
                         <button type="button" className={panelTab === "engine" ? "active" : ""} onClick={() => onSelectTab("engine")}>
                             Analysis
@@ -33,23 +32,10 @@ export function ChesscomHeader({ panelTab, onSelectTab, onOpenImport, onOpenSett
                         <button type="button" className={panelTab === "report" ? "active" : ""} onClick={() => onSelectTab("report")}>
                             Review
                         </button>
-                        <button type="button" onClick={onOpenImport}>
-                            Import
-                        </button>
                     </nav>
+                    )}
 
                     <div className="cc-topbar-right">
-                        <div className="cc-view-switch" role="group" aria-label="Interface style">
-                            <button type="button" className="active" onClick={() => onSelectTab(panelTab)}>
-                                Chess.com
-                            </button>
-                            <button type="button" onClick={onSwitchUi}>
-                                Lichess
-                            </button>
-                        </div>
-                        <button type="button" className="cc-icon-btn" onClick={onOpenImport} title="Find a game" aria-label="Find a game">
-                            <Search size={19} />
-                        </button>
                         <button type="button" className="cc-icon-btn" onClick={onOpenSettings} title="Settings" aria-label="Settings">
                             <Settings size={19} />
                         </button>
@@ -62,26 +48,6 @@ export function ChesscomHeader({ panelTab, onSelectTab, onOpenImport, onOpenSett
                     </div>
                 </div>
             </header>
-
-            <div className="cc-subbar">
-                <div className="cc-subbar-inner">
-                    <button type="button" className="cc-back-btn" onClick={() => onSelectTab("engine")} title="Back to analysis" aria-label="Back to analysis">
-                        <ArrowLeft size={20} />
-                    </button>
-                    <h1>Analysis</h1>
-                    <span className="cc-subbar-game" title={gameLabel}>
-                        {gameLabel}
-                    </span>
-                    <div className="cc-subbar-actions">
-                        <button type="button" className="cc-btn cc-btn-secondary" onClick={onOpenImport}>
-                            <Upload size={15} /> Import game
-                        </button>
-                        <button type="button" className="cc-btn cc-btn-green" onClick={onOpenImport}>
-                            New game
-                        </button>
-                    </div>
-                </div>
-            </div>
         </>
     );
 }

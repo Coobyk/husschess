@@ -1,7 +1,7 @@
 # Husschess
 
-Free chess game analysis powered by Stockfish running on a VPS, with two switchable
-interfaces styled after Chess.com and Lichess. No account and no analysis quota.
+Free chess game analysis powered by Stockfish running on a VPS. Paste a Lichess link,
+a PGN or a FEN and the review starts by itself. No account and no analysis quota.
 
 **Live site:** https://anal.coobyk.com
 
@@ -12,16 +12,14 @@ interfaces styled after Chess.com and Lichess. No account and no analysis quota.
   key moments.
 - **Live engine** — the VPS Stockfish pool evaluates the current position with MultiPV (1–3 lines), adjustable
   depth, principal variations and a best-move arrow. Live updates stream over Server-Sent Events.
-- **Two interface styles** — switch between a Chess.com-style dark interface and a Lichess-style light
-  interface from the header or Settings; the choice persists in `localStorage`.
 - **Board interaction** — drag or click pieces, legal-move highlights, promotion picker, board flip, keyboard
   navigation (`←`/`→`, `F`), captured pieces and material count.
-- **Imports** — paste a Lichess game link, a PGN, or a FEN position (the import dialog opens on the Lichess link
-  field).
+- **One input** — a single field at the top of the page takes a Lichess game link, a PGN or a FEN; the kind is
+  detected from what you paste and the game review starts automatically.
 - **Opening explorer** — local opening-book naming for positions (Lichess `chess-openings` dataset) plus live
   Lichess Masters and Lichess community explorer lookups.
-- **Settings** — interface style, coordinates, legal moves, piece animation, sound and engine defaults. Settings
-  and the last loaded game persist in `localStorage`.
+- **Settings** — coordinates, legal moves, piece animation, sound and engine defaults. Settings and the last
+  loaded game persist in `localStorage`.
 
 ## Tech stack
 

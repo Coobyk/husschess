@@ -24,7 +24,6 @@ export interface ReviewProgress {
 }
 
 interface Props {
-    variant: "chesscom" | "lichess";
     panelTab: PanelTab;
     onSelectTab: (tab: PanelTab) => void;
     game: GameData;
@@ -47,13 +46,12 @@ interface Props {
     reviewDepth: number;
     onReviewDepthChange: (depth: number) => void;
     reviewRunning: boolean;
-    reviewProgress: ReviewProgress | null;
     reviewError: string | null;
     onStartReview: () => void;
     onCancelReview: () => void;
 }
 
-function ReviewProgressBar({ progress, onCancel }: { progress: ReviewProgress; onCancel: () => void }) {
+export function ReviewProgressBar({ progress, onCancel }: { progress: ReviewProgress; onCancel: () => void }) {
     const pct = progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0;
     return (
         <div className="review-progress">
@@ -94,7 +92,6 @@ function DepthSelect({ value, onChange, disabled }: { value: number; onChange: (
 
 export function AnalysisPanel(props: Props) {
     const {
-        variant,
         panelTab,
         onSelectTab,
         game,
@@ -117,7 +114,6 @@ export function AnalysisPanel(props: Props) {
         reviewDepth,
         onReviewDepthChange,
         reviewRunning,
-        reviewProgress,
         reviewError,
         onStartReview,
         onCancelReview
@@ -144,63 +140,12 @@ export function AnalysisPanel(props: Props) {
         <>
             {panelTab === "engine" && enginePanel}
             {panelTab === "report" && <ReportPanel game={game} report={report} currentPly={ply} onSelectPly={onSelectPly} />}
-            {panelTab === "moves" && <MoveList game={game} ply={ply} report={report} onSelectPly={onSelectPly} compact={variant === "lichess"} />}
+            {panelTab === "moves" && <MoveList game={game} ply={ply} report={report} onSelectPly={onSelectPly} />}
             {panelTab === "explorer" && <ExplorerPanel fen={fen} onPlayUci={onPlayUci} />}
         </>
     );
 
     const eventName = game.headers.Event && game.headers.Event !== "Husschess Analysis" ? game.headers.Event : "Position analysis";
-
-    if (variant === "lichess") {
-        return (
-            <aside className="li-tools">
-                <div className="li-review-strip">
-                    <div className="li-review-copy">
-                        <span className="li-review-title">Game review</span>
-                        <span className="li-review-sub">
-                            {report ? `Depth ${report.depth} · analysed` : "Accuracy, classifications and key moments"}
-                        </span>
-                    </div>
-                    <DepthSelect value={reviewDepth} onChange={onReviewDepthChange} disabled={reviewRunning} />
-                    {reviewRunning ? (
-                        <button type="button" className="li-btn li-btn-red" onClick={onCancelReview}>
-                            <X size={14} /> Cancel
-                        </button>
-                    ) : (
-                        <button type="button" className="li-btn li-btn-green" onClick={onStartReview} disabled={!game.moves.length}>
-                            <Sparkles size={14} /> {report ? "Re-analyse" : "Review"}
-                        </button>
-                    )}
-                </div>
-                {reviewRunning && reviewProgress && <ReviewProgressBar progress={reviewProgress} onCancel={onCancelReview} />}
-                {reviewError && <div className="alert alert-error">{reviewError}</div>}
-
-                <div className="li-tabs" role="tablist">
-                    <button type="button" role="tab" aria-selected={panelTab === "engine"} className={panelTab === "engine" ? "active" : ""} onClick={() => onSelectTab("engine")}>
-                        Analysis
-                    </button>
-                    <button type="button" role="tab" aria-selected={panelTab === "moves"} className={panelTab === "moves" ? "active" : ""} onClick={() => onSelectTab("moves")}>
-                        Moves
-                    </button>
-                    <button type="button" role="tab" aria-selected={panelTab === "explorer"} className={panelTab === "explorer" ? "active" : ""} onClick={() => onSelectTab("explorer")}>
-                        Explorer
-                    </button>
-                    <button type="button" role="tab" aria-selected={panelTab === "report"} className={panelTab === "report" ? "active" : ""} onClick={() => onSelectTab("report")}>
-                        Report
-                        {reviewRunning && <span className="tab-dot pulse" />}
-                    </button>
-                </div>
-
-                <div className="li-opening-line">
-                    <BookOpen size={14} />
-                    <span>{openingName || "Custom position"}</span>
-                    <span className="li-opening-game">{eventName}</span>
-                </div>
-
-                <div className="li-panel-body">{body}</div>
-            </aside>
-        );
-    }
 
     return (
         <aside className="cc-side">
@@ -229,7 +174,6 @@ export function AnalysisPanel(props: Props) {
                         </button>
                     )}
                 </div>
-                {reviewRunning && reviewProgress && <ReviewProgressBar progress={reviewProgress} onCancel={onCancelReview} />}
                 {reviewError && <div className="alert alert-error">{reviewError}</div>}
             </div>
 

@@ -7,7 +7,6 @@ interface Props {
     ply: number;
     report: GameReport | null;
     onSelectPly: (ply: number) => void;
-    compact?: boolean;
 }
 
 interface MoveRow {
@@ -16,7 +15,7 @@ interface MoveRow {
     black?: { index: number; san: string; classification?: GameReport["moves"][number]["classification"] };
 }
 
-export function MoveList({ game, ply, report, onSelectPly, compact = false }: Props) {
+export function MoveList({ game, ply, report, onSelectPly }: Props) {
     const activeRef = useRef<HTMLButtonElement | null>(null);
 
     const rows = useMemo<MoveRow[]>(() => {
@@ -49,7 +48,7 @@ export function MoveList({ game, ply, report, onSelectPly, compact = false }: Pr
     }
 
     return (
-        <div className={`move-list ${compact ? "move-list-compact" : ""}`}>
+        <div className="move-list">
             <div className="move-list-header">
                 <span className="move-list-title">Moves</span>
                 <span className="muted small">

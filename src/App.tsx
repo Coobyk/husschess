@@ -18,10 +18,9 @@ import { RemoteEngine, analyzeBatch, type EngineInfo } from "./lib/engine";
 import { fetchCloudEval, peekCloudEval, type CloudEvalResult } from "./lib/cloudEval";
 import { playSound } from "./lib/sound";
 import { BoardArea } from "./components/BoardArea";
-import { AnalysisPanel, type PanelTab, type ReviewProgress } from "./components/AnalysisPanel";
+import { AnalysisPanel, ReviewProgressBar, type PanelTab, type ReviewProgress } from "./components/AnalysisPanel";
 import { ChesscomHeader } from "./components/ChesscomHeader";
-import { LichessHeader } from "./components/LichessHeader";
-import { ImportDialog } from "./components/ImportDialog";
+import { PasteBar } from "./components/PasteBar";
 import { SettingsDialog } from "./components/SettingsDialog";
 
 const SETTINGS_KEY = "husschess:settings:v2";
@@ -31,7 +30,6 @@ const GAME_KEY = "husschess:last-game:v2";
 const LEGACY_GAME_KEY = "husschess:last-game:v1";
 
 const DEFAULT_SETTINGS: Settings = {
-    ui: "chesscom",
     showCoords: true,
     showLegal: true,
     animation: true,
@@ -54,7 +52,6 @@ function loadSettings(): Settings {
             localStorage.setItem(REVIEW_DEPTH_MIGRATION_KEY, "1");
             if (parsed.reviewDepth === 12 || parsed.reviewDepth === 14) merged.reviewDepth = 16;
         }
-        if (merged.ui !== "chesscom" && merged.ui !== "lichess") merged.ui = "chesscom";
         return merged;
     } catch {
         return DEFAULT_SETTINGS;
@@ -100,7 +97,6 @@ export default function App() {
     const [reviewProgress, setReviewProgress] = useState<ReviewProgress | null>(null);
     const [reviewError, setReviewError] = useState<string | null>(null);
     const [autoReplay, setAutoReplay] = useState(false);
-    const [importOpen, setImportOpen] = useState(false);
     const [settingsOpen, setSettingsOpen] = useState(false);
     const [toast, setToast] = useState<string | null>(null);
     const [copiedFen, setCopiedFen] = useState(false);
@@ -133,11 +129,10 @@ export default function App() {
     }, [settings]);
 
     useEffect(() => {
-        const root = document.documentElement;
-        root.dataset.ui = settings.ui;
+        document.documentElement.dataset.ui = "chesscom";
         const meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute("content", settings.ui === "lichess" ? "#ffffff" : "#262421");
-    }, [settings.ui]);
+        if (meta) meta.setAttribute("content", "#262421");
+    }, []);
 
     // Persist the last game, but never an untouched starting board.
     useEffect(() => {
@@ -482,7 +477,6 @@ export default function App() {
         (loaded: GameData) => {
             replaceGame(loaded, 0);
             setOrientation("w");
-            setImportOpen(false);
             if (loaded.moves.length > 0) {
                 setTimeout(() => startReview(loaded), 30);
             } else {
@@ -507,7 +501,6 @@ export default function App() {
             replaceGame(custom, 0);
             setOrientation("w");
             setPanelTab("engine");
-            setImportOpen(false);
         },
         [replaceGame]
     );
@@ -616,7 +609,7 @@ export default function App() {
         const onKey = (e: KeyboardEvent) => {
             const target = e.target as HTMLElement | null;
             if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) return;
-            if (importOpen || settingsOpen) return;
+            if (settingsOpen) return;
             switch (e.key) {
                 case "ArrowLeft":
                     e.preventDefault();
@@ -644,7 +637,7 @@ export default function App() {
         };
         window.addEventListener("keydown", onKey);
         return () => window.removeEventListener("keydown", onKey);
-    }, [ply, game.moves.length, goToPly, importOpen, settingsOpen]);
+    }, [ply, game.moves.length, goToPly, settingsOpen]);
 
     const copyFen = async () => {
         try {
@@ -733,34 +726,34 @@ export default function App() {
     }, [currentFen]);
 
     const progressPct = reviewProgress && reviewProgress.total > 0 ? Math.round((reviewProgress.done / reviewProgress.total) * 100) : 0;
-    const isLichess = settings.ui === "lichess";
-    const gameLabel = game.headers.Event && game.headers.Event !== "Husschess Analysis" ? game.headers.Event : "Position analysis";
+    const emptyState = game.moves.length === 0 && game.startFen === START_FEN;
 
     return (
-        <div className={`app ui-${settings.ui}`}>
-            {isLichess ? (
-                <LichessHeader
-                    panelTab={panelTab}
-                    onSelectTab={setPanelTab}
-                    onOpenImport={() => setImportOpen(true)}
-                    onOpenSettings={() => setSettingsOpen(true)}
-                    onSwitchUi={() => updateSettings({ ui: "chesscom" })}
-                />
-            ) : (
-                <ChesscomHeader
-                    panelTab={panelTab}
-                    onSelectTab={setPanelTab}
-                    onOpenImport={() => setImportOpen(true)}
-                    onOpenSettings={() => setSettingsOpen(true)}
-                    onSwitchUi={() => updateSettings({ ui: "lichess" })}
-                    gameLabel={gameLabel}
-                />
-            )}
+        <div className="app ui-chesscom">
+            <ChesscomHeader
+                panelTab={panelTab}
+                onSelectTab={setPanelTab}
+                onOpenSettings={() => setSettingsOpen(true)}
+                minimal={emptyState}
+            />
 
-            <main className={isLichess ? "li-main" : "cc-main"}>
-                <div className={isLichess ? "li-layout" : "cc-layout"}>
+            <main className="cc-main">
+                {emptyState ? (
+                    <div className="cc-empty">
+                        <h1>Analyse a game</h1>
+                        <p>Paste a Lichess link, a PGN, or a FEN — everything is detected automatically.</p>
+                        <PasteBar onLoadGame={loadGameFromImport} onLoadFen={loadFen} />
+                    </div>
+                ) : null}
+                {!emptyState && reviewRunning && reviewProgress && (
+                    <div className="cc-analyze-progress">
+                        <ReviewProgressBar progress={reviewProgress} onCancel={cancelReview} />
+                    </div>
+                )}
+                {!emptyState && <PasteBar onLoadGame={loadGameFromImport} onLoadFen={loadFen} />}
+                {!emptyState && (
+                <div className="cc-layout">
                     <BoardArea
-                        variant={isLichess ? "lichess" : "chesscom"}
                         fen={currentFen}
                         orientation={orientation}
                         lastMove={lastMove}
@@ -795,11 +788,9 @@ export default function App() {
                         onFlip={() => setOrientation((o) => (o === "w" ? "b" : "w"))}
                         onCopyFen={copyFen}
                         onDownloadPgn={downloadPgn}
-                        onImport={() => setImportOpen(true)}
                     />
 
                     <AnalysisPanel
-                        variant={isLichess ? "lichess" : "chesscom"}
                         panelTab={panelTab}
                         onSelectTab={setPanelTab}
                         game={game}
@@ -822,15 +813,15 @@ export default function App() {
                         reviewDepth={settings.reviewDepth}
                         onReviewDepthChange={(d) => updateSettings({ reviewDepth: d })}
                         reviewRunning={reviewRunning}
-                        reviewProgress={reviewProgress}
                         reviewError={reviewError}
                         onStartReview={() => startReview(game)}
                         onCancelReview={cancelReview}
                     />
                 </div>
+                )}
             </main>
 
-            <footer className={isLichess ? "li-footer" : "cc-footer"}>
+            <footer className="cc-footer">
                 <div className="footer-inner">
                     <span>
                         Husschess — free chess analysis powered by{" "}
@@ -845,7 +836,6 @@ export default function App() {
                 </div>
             </footer>
 
-            <ImportDialog open={importOpen} onClose={() => setImportOpen(false)} onLoadGame={loadGameFromImport} onLoadFen={loadFen} />
             <SettingsDialog open={settingsOpen} settings={settings} engineInfo={engineInfo} onChange={updateSettings} onClose={() => setSettingsOpen(false)} />
 
             {toast && <div className="toast">{toast}</div>}

@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Cpu, Eye, Palette, Settings as SettingsIcon, Volume2, X } from "lucide-react";
+import { Cpu, Eye, Settings as SettingsIcon, Volume2, X } from "lucide-react";
 import type { Settings } from "../types";
 import type { EngineInfo } from "../lib/engine";
 
@@ -71,43 +71,6 @@ export function SettingsDialog({ open, settings, engineInfo, onChange, onClose }
                     </button>
                 </div>
                 <div className="settings-body">
-                    <section className="settings-section">
-                        <h3>
-                            <Palette size={16} /> Interface
-                        </h3>
-                        <div className="settings-row settings-row-col">
-                            <span className="settings-label">Look &amp; feel</span>
-                            <div className="ui-choice-grid">
-                                <button
-                                    type="button"
-                                    className={`ui-choice ui-choice-chesscom ${settings.ui === "chesscom" ? "active" : ""}`}
-                                    onClick={() => onChange({ ui: "chesscom" })}
-                                >
-                                    <span className="ui-choice-preview ui-preview-chesscom">
-                                        <span className="ui-preview-bar" />
-                                        <span className="ui-preview-board" />
-                                        <span className="ui-preview-side" />
-                                    </span>
-                                    <span className="ui-choice-name">Chess.com</span>
-                                    <span className="ui-choice-sub">Dark green theme</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    className={`ui-choice ui-choice-lichess ${settings.ui === "lichess" ? "active" : ""}`}
-                                    onClick={() => onChange({ ui: "lichess" })}
-                                >
-                                    <span className="ui-choice-preview ui-preview-lichess">
-                                        <span className="ui-preview-bar" />
-                                        <span className="ui-preview-board" />
-                                        <span className="ui-preview-side" />
-                                    </span>
-                                    <span className="ui-choice-name">Lichess</span>
-                                    <span className="ui-choice-sub">Light blue theme</span>
-                                </button>
-                            </div>
-                        </div>
-                    </section>
-
                     <section className="settings-section">
                         <h3>
                             <Eye size={16} /> Board &amp; feedback
