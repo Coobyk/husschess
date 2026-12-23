@@ -153,7 +153,7 @@ export function SettingsDialog({ open, settings, engineInfo, onChange, onClose }
                         <div className="settings-row">
                             <span className="settings-label">Game review depth</span>
                             <div className="segmented">
-                                {[10, 12, 14, 16, 18].map((n) => (
+                                {[10, 12, 14, 16, 18, 20].map((n) => (
                                     <button
                                         type="button"
                                         key={n}

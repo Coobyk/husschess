@@ -4,6 +4,8 @@ const DB_NAME = "husschess";
 const DB_VERSION = 1;
 const STORE = "reviews";
 const MAX_AGE_MS = 1000 * 60 * 60 * 24 * 30;
+// Bump when the classification rules change so old reports are rebuilt.
+const REPORT_VERSION = 2;
 
 interface StoredReview {
     key: string;
@@ -12,7 +14,7 @@ interface StoredReview {
 }
 
 function cacheKey(pgn: string, depth: number): string {
-    return `${depth}|${pgn}`;
+    return `${REPORT_VERSION}|${depth}|${pgn}`;
 }
 
 let dbPromise: Promise<IDBDatabase | null> | null = null;

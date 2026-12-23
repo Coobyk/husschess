@@ -21,7 +21,7 @@ export const CLASSIFICATION_META: Record<Classification, ClassificationMeta> = {
         short: "!",
         color: "#4b91d1",
         textColor: "#eff6ff",
-        description: "A critical only-move that finds the best continuation."
+        description: "A critical move: the only good move, or one that changes the outcome."
     },
     best: {
         label: "Best",

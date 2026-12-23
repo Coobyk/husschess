@@ -36,6 +36,13 @@ function lineEvalForMover(line: EngineLine | undefined, mover: Color): number | 
     return evalForMover(line.whiteType, line.whiteScore, mover);
 }
 
+/** Win probability (0..100) for the side that made the move. */
+function winPercentForMover(line: EngineLine | null | undefined, mover: Color): number | null {
+    if (!line) return null;
+    const white = winPercentWhite(line.whiteType, line.whiteScore);
+    return mover === "w" ? white : 100 - white;
+}
+
 function uciOf(move: { from: string; to: string; promotion?: string }): string {
     return `${move.from}${move.to}${move.promotion ?? ""}`;
 }
@@ -78,9 +85,12 @@ function classifyMove(
     const bestUci = before?.bestMove || beforeLine?.pv[0];
     const bestSan = bestUci ? uciToSan(fenBefore, bestUci) ?? undefined : undefined;
 
-    const winBefore = beforeLine ? winPercentWhite(beforeLine.whiteType, beforeLine.whiteScore) : 50;
-    const winAfter = afterLine ? winPercentWhite(afterLine.whiteType, afterLine.whiteScore) : 50;
-    const loss = Math.max(0, mover === "w" ? winBefore - winAfter : winAfter - winBefore);
+    // Expected points (win probability) from the mover's point of view, like
+    // Chess.com's Classification V2. A drop of 2/5/10/20 points maps to
+    // Excellent / Good / Inaccuracy / Mistake / Blunder.
+    const winBefore = winPercentForMover(beforeLine, mover) ?? 50;
+    const winAfter = winPercentForMover(afterLine, mover) ?? 50;
+    const loss = Math.max(0, winBefore - winAfter);
     const accuracy = moveAccuracyFromLoss(loss);
 
     let legalCount = 0;
@@ -90,9 +100,17 @@ function classifyMove(
         legalCount = 2;
     }
 
+    const firstEval = lineEvalForMover(beforeLine ?? undefined, mover);
+    const secondEval = lineEvalForMover(before?.lines[1], mover);
+    const afterEval = lineEvalForMover(afterLine ?? undefined, mover);
+
     const isTop = !!bestUci && (bestUci === playedUci || bestSan === move.san);
+    // A move that ties the engine's top choice (within 5cp) counts as Best too,
+    // matching Chess.com where several equally good moves are all Best.
+    const closeToBest = firstEval !== null && afterEval !== null && firstEval - afterEval <= 5;
+    const isBest = isTop || closeToBest;
     const opponentBest = afterLine?.pv[0] ?? after?.bestMove;
-    const sacrifice = isTop && !move.promotion && isSacrifice(fenBefore, move.fenAfter, mover, opponentBest);
+    const sacrifice = isBest && !move.promotion && isSacrifice(fenBefore, move.fenAfter, mover, opponentBest);
     let classification: Classification;
 
     if (move.isMate) {
@@ -101,24 +119,18 @@ function classifyMove(
         classification = "forced";
     } else if (isBook) {
         classification = "book";
-    } else if (isTop) {
-        const afterEval = lineEvalForMover(afterLine ?? undefined, mover);
-        const beforeEval = lineEvalForMover(beforeLine ?? undefined, mover);
-
-        // Brilliant: a sound sacrifice that keeps at least a clear advantage.
-        if (sacrifice && afterEval !== null && afterEval >= 100 && (beforeEval === null || beforeEval <= 900)) {
+    } else if (isBest) {
+        // Brilliant: the best (or an equally good) move that gives up material,
+        // still leaves a sound position and was not already completely winning.
+        if (sacrifice && afterEval !== null && afterEval >= 50 && winBefore <= 90) {
             classification = "brilliant";
         } else {
-            // Great: the only move that keeps the game on track (big gap to 2nd choice).
-            const secondLine = before?.lines[1];
-            const firstEval = lineEvalForMover(beforeLine ?? undefined, mover);
-            const secondEval = lineEvalForMover(secondLine, mover);
-            const gap = firstEval !== null && secondEval !== null ? firstEval - secondEval : 0;
-            if (gap >= 150 && afterEval !== null && afterEval >= -50 && (beforeEval === null || beforeEval <= 200)) {
-                classification = "great";
-            } else {
-                classification = "best";
-            }
+            // Great: critical to the outcome — the only good move, or one that
+            // turns a losing position into an equal one / equal into winning.
+            const onlyGoodMove = firstEval !== null && secondEval !== null && firstEval - secondEval >= 180;
+            const changedOutcome =
+                (winBefore <= 25 && winAfter >= 45) || (winBefore <= 55 && winAfter >= 75);
+            classification = onlyGoodMove || changedOutcome ? "great" : "best";
         }
     } else if (loss < 2) {
         classification = "excellent";
@@ -126,7 +138,7 @@ function classifyMove(
         classification = "good";
     } else if (loss < 10) {
         classification = "inaccuracy";
-    } else if (loss < 18) {
+    } else if (loss < 20) {
         classification = "mistake";
     } else {
         classification = "blunder";
@@ -161,7 +173,7 @@ export function buildReport(
         const move = game.moves[i];
         const before = positions[positionKey(move.fenBefore)];
         const after = positions[positionKey(move.fenAfter)];
-        const isBook = game.startFen === START_FEN && !!lookupOpening(move.fenAfter);
+        const isBook = game.startFen === START_FEN && move.moveNumber <= 10 && !!lookupOpening(move.fenAfter);
         const analysis = classifyMove(game, i, before, after, isBook);
         analyses.push(analysis);
 

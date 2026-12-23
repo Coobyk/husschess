@@ -30,6 +30,7 @@ import { ShortcutsDialog } from "./components/ShortcutsDialog";
 const SETTINGS_KEY = "husschess:settings:v2";
 const LEGACY_SETTINGS_KEY = "husschess:settings:v1";
 const REVIEW_DEPTH_MIGRATION_KEY = "husschess:review-depth-16:v1";
+const REVIEW_DEPTH_18_KEY = "husschess:review-depth-18:v1";
 const GAME_KEY = "husschess:last-game:v2";
 const LEGACY_GAME_KEY = "husschess:last-game:v1";
 
@@ -44,7 +45,7 @@ const DEFAULT_SETTINGS: Settings = {
     engineEnabled: true,
     engineDepth: 16,
     engineLines: 2,
-    reviewDepth: 16,
+    reviewDepth: 18,
     explainBlunders: true,
     explainBrilliants: true
 };
@@ -60,6 +61,11 @@ function loadSettings(): Settings {
         if (localStorage.getItem(REVIEW_DEPTH_MIGRATION_KEY) !== "1") {
             localStorage.setItem(REVIEW_DEPTH_MIGRATION_KEY, "1");
             if (parsed.reviewDepth === 12 || parsed.reviewDepth === 14) merged.reviewDepth = 16;
+        }
+        // Deeper reviews classify moves more accurately, so lift the old 16 default once.
+        if (localStorage.getItem(REVIEW_DEPTH_18_KEY) !== "1") {
+            localStorage.setItem(REVIEW_DEPTH_18_KEY, "1");
+            if (merged.reviewDepth === 16) merged.reviewDepth = 18;
         }
         return merged;
     } catch {
