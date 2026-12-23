@@ -135,3 +135,12 @@ This workaround is needed because Pages custom domains added through the REST AP
 record, and Wrangler's OAuth scopes do not include DNS edit. If a DNS-enabled API token is available, the Worker
 can be dropped and `anal.coobyk.com` can instead be added as a Pages custom domain with a CNAME to
 `husschess.pages.dev` (keeping `/engine-api/*` routed to the VPS some other way).
+
+## License
+
+The application code is released under the [MIT License](LICENSE).
+
+Bundled third-party assets keep their own licenses: the cburnett piece set comes from
+[lichess-org/lila](https://github.com/lichess-org/lila) and is GPL-3.0, the opening names come from
+[lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (CC0), and Stockfish, chess.js and
+lucide-react are used under their respective licenses.
