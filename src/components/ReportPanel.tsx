@@ -1,7 +1,7 @@
 import { BookOpen, BarChart3, ChevronRight, Sparkles, Target } from "lucide-react";
 import type { GameData, GameReport, Classification } from "../types";
 import { CLASSIFICATION_META, CLASSIFICATION_ORDER } from "../lib/classifications";
-import { explainBrilliantMove, explainLosingMove, getKeyMoments } from "../lib/analysis";
+import { explainMove, getKeyMoments } from "../lib/analysis";
 import { ClassificationIcon } from "./ClassificationIcon";
 import { EvalGraph } from "./EvalGraph";
 
@@ -167,16 +167,13 @@ export function ReportPanel({ game, report, currentPly, onSelectPly, explainBlun
                         {keyMoments.map((m) => {
                             const move = game.moves[m.moveIndex];
                             const moveLabel = `${move.moveNumber}${move.color === "w" ? "." : "…"} ${m.playedSan}`;
-                            const why =
+                            const allow =
                                 m.classification === "brilliant"
                                     ? explainBrilliants
-                                        ? explainBrilliantMove(game, m)
-                                        : null
                                     : m.classification === "blunder" || m.classification === "mistake"
                                       ? explainBlunders
-                                          ? explainLosingMove(game, m)
-                                          : null
-                                      : null;
+                                      : false;
+                            const why = allow ? explainMove(game, m) : null;
                             return (
                                 <button
                                     type="button"
@@ -190,11 +187,26 @@ export function ReportPanel({ game, report, currentPly, onSelectPly, explainBlun
                                         <span className="key-moment-detail">
                                             {CLASSIFICATION_META[m.classification].label}
                                             {m.classification === "brilliant"
-                                                ? " · sound sacrifice"
+                                                ? why
+                                                    ? ""
+                                                    : " · sound sacrifice"
                                                 : ` · −${m.loss.toFixed(1)}% win probability lost`}
-                                            {m.bestSan && m.bestSan !== m.playedSan ? ` · best was ${m.bestSan}` : ""}
+                                            {!why && m.bestSan && m.bestSan !== m.playedSan ? ` · best was ${m.bestSan}` : ""}
                                         </span>
-                                        {why && <span className="key-moment-why">{why}</span>}
+                                        {why && (
+                                            <span className="key-moment-why">
+                                                <span className="why-headline">{why.headline}</span>
+                                                {why.facts.length > 0 && (
+                                                    <span className="why-facts">
+                                                        {why.facts.map((fact) => (
+                                                            <span className="why-fact" key={fact.label}>
+                                                                <em>{fact.label}</em> {fact.value}
+                                                            </span>
+                                                        ))}
+                                                    </span>
+                                                )}
+                                            </span>
+                                        )}
                                     </span>
                                     <ChevronRight size={16} className="key-moment-arrow" />
                                 </button>

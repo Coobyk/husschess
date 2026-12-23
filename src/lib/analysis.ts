@@ -3,7 +3,7 @@ import type { Classification, Color, EngineLine, GameData, GameReport, MoveAnaly
 import {
     PIECE_VALUES,
     START_FEN,
-    formatEval,
+    formatEvalShort,
     pvToSan,
     evalValueWhite,
     legalMovesFrom,
@@ -193,65 +193,104 @@ export function buildReport(
 }
 
 /** Pick the key moments for the report summary (worst moves first). */
-/** Why a brilliant move works: the sacrifice and the line that justifies it. */
-export function explainBrilliantMove(game: GameData, analysis: MoveAnalysis): string | null {
-    if (analysis.classification !== "brilliant") return null;
-    const move = game.moves[analysis.moveIndex];
-    if (!move) return null;
-
-    const parts: string[] = ["A sound sacrifice: material goes, the advantage does not."];
-    const before = analysis.evalBefore;
-    const after = analysis.evalAfter;
-    if (before && after) {
-        parts.push(
-            `Eval (White's view) ${formatEval(before.whiteType, before.whiteScore)} → ${formatEval(after.whiteType, after.whiteScore)}.`
-        );
-    }
-    const line = after?.pv?.length ? pvToSan(move.fenAfter, after.pv, 4) : [];
-    if (line.length) parts.push(`Stockfish continues ${line.join(" ")}.`);
-    return parts.join(" ");
+export interface MoveExplanation {
+    /** One short sentence: what actually happened. */
+    headline: string;
+    /** Two or three labelled facts, kept short enough to scan. */
+    facts: { label: string; value: string }[];
 }
 
-/**
- * Plain-language reason for a losing move: how far the evaluation fell and what
- * the opponent gets to play instead.
- */
-export function explainLosingMove(game: GameData, analysis: MoveAnalysis): string | null {
-    if (analysis.classification !== "blunder" && analysis.classification !== "mistake") return null;
+function materialOf(fen: string, mover: Color): number {
+    const white = materialForWhite(fen);
+    return mover === "w" ? white : -white;
+}
+
+/** Name the piece a sacrifice gives up, from the material delta after the reply. */
+function sacrificedPiece(move: GameData["moves"][number], after: EngineLine | null): string {
+    const replyUci = after?.pv?.[0];
+    if (!replyUci) return "material";
+    let fenAfterReply = move.fenAfter;
+    try {
+        const chess = new Chess(move.fenAfter);
+        const played = chess.move({
+            from: replyUci.slice(0, 2),
+            to: replyUci.slice(2, 4),
+            promotion: replyUci.length > 4 ? replyUci[4] : undefined
+        });
+        if (played) fenAfterReply = chess.fen();
+    } catch {
+        return "material";
+    }
+    const lost = materialOf(move.fenBefore, move.color) - materialOf(fenAfterReply, move.color);
+    if (lost >= 9) return "queen";
+    if (lost >= 5) return "rook";
+    if (lost >= 3) return "piece";
+    if (lost >= 1) return "pawn";
+    return "material";
+}
+
+function explainBrilliant(game: GameData, analysis: MoveAnalysis): MoveExplanation | null {
     const move = game.moves[analysis.moveIndex];
     if (!move) return null;
-
     const before = analysis.evalBefore;
     const after = analysis.evalAfter;
-    const parts: string[] = [];
-
+    const piece = sacrificedPiece(move, after);
+    const facts: { label: string; value: string }[] = [];
     if (before && after) {
-        parts.push(
-            `Eval (White's view) goes ${formatEval(before.whiteType, before.whiteScore)} → ${formatEval(after.whiteType, after.whiteScore)}.`
-        );
-        if (before.whiteType === "cp" && after.whiteType === "cp") {
-            const swing = Math.abs(before.whiteScore - after.whiteScore) / 100;
-            if (swing >= 1) {
-                parts.push(`About ${swing.toFixed(1)} pawn${swing >= 2 ? "s" : ""} thrown away.`);
-            }
-        } else if (after.whiteType === "mate") {
-            parts.push(`That walks into a forced mate in ${Math.abs(after.whiteScore)}.`);
-        }
-    } else if (after) {
-        parts.push(`The evaluation falls to ${formatEval(after.whiteType, after.whiteScore)}.`);
+        facts.push({
+            label: "Eval",
+            value: `${formatEvalShort(before.whiteType, before.whiteScore)} → ${formatEvalShort(after.whiteType, after.whiteScore)}`
+        });
+    }
+    const line = after?.pv?.length ? pvToSan(move.fenAfter, after.pv, 3) : [];
+    if (line.length) facts.push({ label: "Line", value: line.join(" ") });
+    return {
+        headline: piece === "material" ? "Gives up material and stays winning." : `Gives up a ${piece} and stays winning.`,
+        facts
+    };
+}
+
+function explainLoss(game: GameData, analysis: MoveAnalysis): MoveExplanation | null {
+    const move = game.moves[analysis.moveIndex];
+    if (!move) return null;
+    const before = analysis.evalBefore;
+    const after = analysis.evalAfter;
+    const facts: { label: string; value: string }[] = [];
+    let headline = "Big drop in advantage.";
+
+    if (after?.whiteType === "mate") {
+        headline = `Walks into mate in ${Math.abs(after.whiteScore)}.`;
+    } else if (before && after && before.whiteType === "cp" && after.whiteType === "cp") {
+        const swing = Math.abs(before.whiteScore - after.whiteScore) / 100;
+        if (swing >= 1) headline = `Throws away ${swing.toFixed(1)} pawn${swing >= 2 ? "s" : ""}.`;
     }
 
+    if (before && after) {
+        facts.push({
+            label: "Eval",
+            value: `${formatEvalShort(before.whiteType, before.whiteScore)} → ${formatEvalShort(after.whiteType, after.whiteScore)}`
+        });
+    }
+    if (analysis.bestSan && analysis.bestSan !== analysis.playedSan) {
+        const number = move.color === "w" ? `${move.moveNumber}.` : `${move.moveNumber}…`;
+        facts.push({ label: "Best", value: `${number} ${analysis.bestSan}` });
+    }
     const replyUci = after?.pv?.[0];
     if (replyUci) {
         const replySan = uciToSan(move.fenAfter, replyUci);
         if (replySan) {
-            const opponent = move.color === "w" ? "Black" : "White";
             const number = move.color === "w" ? `${move.moveNumber}…` : `${move.moveNumber + 1}.`;
-            parts.push(`${opponent} now plays ${number} ${replySan}.`);
+            facts.push({ label: "Then", value: `${number} ${replySan}` });
         }
     }
+    return { headline, facts };
+}
 
-    return parts.length ? parts.join(" ") : null;
+/** Short, scannable reason for a brilliant, mistake or blunder. */
+export function explainMove(game: GameData, analysis: MoveAnalysis): MoveExplanation | null {
+    if (analysis.classification === "brilliant") return explainBrilliant(game, analysis);
+    if (analysis.classification === "blunder" || analysis.classification === "mistake") return explainLoss(game, analysis);
+    return null;
 }
 
 export function getKeyMoments(report: GameReport): MoveAnalysis[] {
