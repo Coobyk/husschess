@@ -5,7 +5,7 @@ const DB_VERSION = 1;
 const STORE = "reviews";
 const MAX_AGE_MS = 1000 * 60 * 60 * 24 * 30;
 // Bump when the classification rules change so old reports are rebuilt.
-const REPORT_VERSION = 2;
+const REPORT_VERSION = 3;
 
 interface StoredReview {
     key: string;
