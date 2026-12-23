@@ -3,8 +3,9 @@ import type { Classification, Color, EngineLine, GameData, GameReport, MoveAnaly
 import {
     PIECE_VALUES,
     START_FEN,
+    describeLine,
     formatEvalShort,
-    pvToSan,
+    pieceName,
     evalValueWhite,
     legalMovesFrom,
     lookupOpening,
@@ -198,6 +199,8 @@ export interface MoveExplanation {
     headline: string;
     /** Two or three labelled facts, kept short enough to scan. */
     facts: { label: string; value: string }[];
+    /** Optional move-by-move walk-through, one short beat per line. */
+    steps?: string[];
 }
 
 function materialOf(fen: string, mover: Color): number {
@@ -205,10 +208,10 @@ function materialOf(fen: string, mover: Color): number {
     return mover === "w" ? white : -white;
 }
 
-/** Name the piece a sacrifice gives up, from the material delta after the reply. */
-function sacrificedPiece(move: GameData["moves"][number], after: EngineLine | null): string {
+/** Material the mover gives up over the reply, in pawn units. */
+function sacrificedValue(move: GameData["moves"][number], after: EngineLine | null): number {
     const replyUci = after?.pv?.[0];
-    if (!replyUci) return "material";
+    if (!replyUci) return 0;
     let fenAfterReply = move.fenAfter;
     try {
         const chess = new Chess(move.fenAfter);
@@ -219,35 +222,36 @@ function sacrificedPiece(move: GameData["moves"][number], after: EngineLine | nu
         });
         if (played) fenAfterReply = chess.fen();
     } catch {
-        return "material";
+        return 0;
     }
-    const lost = materialOf(move.fenBefore, move.color) - materialOf(fenAfterReply, move.color);
-    if (lost >= 9) return "queen";
-    if (lost >= 5) return "rook";
-    if (lost >= 3) return "piece";
-    if (lost >= 1) return "pawn";
-    return "material";
+    return Math.max(0, materialOf(move.fenBefore, move.color) - materialOf(fenAfterReply, move.color));
+}
+
+function evalFact(before: EngineLine | null, after: EngineLine | null): { label: string; value: string }[] {
+    if (!before || !after) return [];
+    return [
+        {
+            label: "Eval",
+            value: `${formatEvalShort(before.whiteType, before.whiteScore)} → ${formatEvalShort(after.whiteType, after.whiteScore)}`
+        }
+    ];
 }
 
 function explainBrilliant(game: GameData, analysis: MoveAnalysis): MoveExplanation | null {
     const move = game.moves[analysis.moveIndex];
     if (!move) return null;
-    const before = analysis.evalBefore;
     const after = analysis.evalAfter;
-    const piece = sacrificedPiece(move, after);
-    const facts: { label: string; value: string }[] = [];
-    if (before && after) {
-        facts.push({
-            label: "Eval",
-            value: `${formatEvalShort(before.whiteType, before.whiteScore)} → ${formatEvalShort(after.whiteType, after.whiteScore)}`
-        });
+    const line = after?.pv?.length ? describeLine(move.fenAfter, after.pv, 4) : [];
+    const lost = sacrificedValue(move, after);
+
+    let headline = "Gives up material and stays winning.";
+    if (lost >= 1) {
+        const piece = lost >= 9 ? "queen" : lost >= 5 ? "rook" : lost >= 3 ? "piece" : "pawn";
+        headline = `Gives up a ${piece} and stays winning.`;
     }
-    const line = after?.pv?.length ? pvToSan(move.fenAfter, after.pv, 3) : [];
-    if (line.length) facts.push({ label: "Line", value: line.join(" ") });
-    return {
-        headline: piece === "material" ? "Gives up material and stays winning." : `Gives up a ${piece} and stays winning.`,
-        facts
-    };
+
+    const steps = line.map((step) => `${step.label} ${step.text}`);
+    return { headline, facts: evalFact(analysis.evalBefore, after), steps };
 }
 
 function explainLoss(game: GameData, analysis: MoveAnalysis): MoveExplanation | null {
@@ -256,34 +260,38 @@ function explainLoss(game: GameData, analysis: MoveAnalysis): MoveExplanation | 
     const before = analysis.evalBefore;
     const after = analysis.evalAfter;
     const facts: { label: string; value: string }[] = [];
-    let headline = "Big drop in advantage.";
+    const reply = after?.pv?.length ? describeLine(move.fenAfter, [after.pv[0]], 1)[0] : undefined;
+    const swing =
+        before && after && before.whiteType === "cp" && after.whiteType === "cp"
+            ? Math.abs(before.whiteScore - after.whiteScore) / 100
+            : 0;
 
+    let headline = "Big drop in advantage.";
     if (after?.whiteType === "mate") {
         headline = `Walks into mate in ${Math.abs(after.whiteScore)}.`;
-    } else if (before && after && before.whiteType === "cp" && after.whiteType === "cp") {
-        const swing = Math.abs(before.whiteScore - after.whiteScore) / 100;
-        if (swing >= 1) headline = `Throws away ${swing.toFixed(1)} pawn${swing >= 2 ? "s" : ""}.`;
+    } else if (reply?.captured) {
+        const who = move.color === "w" ? "Black" : "White";
+        headline = `${cap(pieceName(reply.captured))} on ${reply.to} is hanging — ${who} takes it.`;
+    } else if (swing >= 1) {
+        headline = `Throws away ${swing.toFixed(1)} pawn${swing >= 2 ? "s" : ""}.`;
     }
 
-    if (before && after) {
-        facts.push({
-            label: "Eval",
-            value: `${formatEvalShort(before.whiteType, before.whiteScore)} → ${formatEvalShort(after.whiteType, after.whiteScore)}`
-        });
+    if (swing >= 1) {
+        facts.push({ label: "Loses", value: `${swing.toFixed(1)} pawn${swing >= 2 ? "s" : ""}` });
     }
+    facts.push(...evalFact(before, after));
     if (analysis.bestSan && analysis.bestSan !== analysis.playedSan) {
         const number = move.color === "w" ? `${move.moveNumber}.` : `${move.moveNumber}…`;
         facts.push({ label: "Best", value: `${number} ${analysis.bestSan}` });
     }
-    const replyUci = after?.pv?.[0];
-    if (replyUci) {
-        const replySan = uciToSan(move.fenAfter, replyUci);
-        if (replySan) {
-            const number = move.color === "w" ? `${move.moveNumber}…` : `${move.moveNumber + 1}.`;
-            facts.push({ label: "Then", value: `${number} ${replySan}` });
-        }
+    if (reply && !reply.captured) {
+        facts.push({ label: "Then", value: `${reply.label} ${reply.san}` });
     }
     return { headline, facts };
+}
+
+function cap(text: string): string {
+    return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /** Short, scannable reason for a brilliant, mistake or blunder. */
@@ -295,7 +303,7 @@ export function explainMove(game: GameData, analysis: MoveAnalysis): MoveExplana
 
 export function getKeyMoments(report: GameReport): MoveAnalysis[] {
     const losses = report.moves
-        .filter((m) => m.loss >= 5 && m.classification !== "book" && m.classification !== "forced")
+        .filter((m) => m.loss >= 10 && m.classification !== "book" && m.classification !== "forced")
         .sort((a, b) => b.loss - a.loss)
         .slice(0, 6);
     const brilliants = report.moves.filter((m) => m.classification === "brilliant").slice(0, 3);

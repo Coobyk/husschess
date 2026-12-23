@@ -205,6 +205,16 @@ export function ReportPanel({ game, report, currentPly, onSelectPly, explainBlun
                                                         ))}
                                                     </span>
                                                 )}
+                                                {why.steps?.length ? (
+                                                    <span className="why-steps">
+                                                        {why.steps.map((step, index) => (
+                                                            <span className="why-step" key={step}>
+                                                                <span className="why-step-num">{index + 1}</span>
+                                                                {step}
+                                                            </span>
+                                                        ))}
+                                                    </span>
+                                                ) : null}
                                             </span>
                                         )}
                                     </span>

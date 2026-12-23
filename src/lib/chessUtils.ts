@@ -77,6 +77,61 @@ export function materialForWhite(fen: string): number {
 }
 
 /** Convert a UCI move (e2e4, e7e8q) to SAN in the given position. */
+export function pieceName(code: string | undefined): string {
+    if (!code) return "piece";
+    return (PIECE_NAMES[code.toLowerCase()] ?? "Piece").toLowerCase();
+}
+
+export interface DescribedMove {
+    /** Turn label, e.g. "24." or "24…". */
+    label: string;
+    san: string;
+    /** Plain-English description, e.g. "Bishop takes the rook on e4, check". */
+    text: string;
+    piece: string;
+    captured?: string;
+    to: string;
+}
+
+/** Describe a line move by move in plain English, with piece names and squares. */
+export function describeLine(fen: string, pv: string[], max = 4): DescribedMove[] {
+    const out: DescribedMove[] = [];
+    try {
+        const chess = new Chess(fen);
+        const parts = fen.split(" ");
+        let turn: Color = parts[1] === "b" ? "b" : "w";
+        let number = Number(parts[5] || 1) || 1;
+        for (const uci of pv.slice(0, max)) {
+            if (!uci || uci.length < 4) break;
+            const move = chess.move({
+                from: uci.slice(0, 2),
+                to: uci.slice(2, 4),
+                promotion: uci.length > 4 ? uci[4] : undefined
+            });
+            if (!move) break;
+            const label = turn === "w" ? `${number}.` : `${number}…`;
+            const piece = pieceName(move.piece);
+            let text: string;
+            if (move.flags.includes("k")) text = "castles kingside";
+            else if (move.flags.includes("q")) text = "castles queenside";
+            else if (move.captured) text = `${cap(piece)} takes the ${pieceName(move.captured)} on ${move.to}`;
+            else text = `${cap(piece)} to ${move.to}`;
+            if (move.san.includes("#")) text += " — checkmate";
+            else if (move.san.includes("+")) text += ", check";
+            out.push({ label, san: move.san, text, piece, captured: move.captured, to: move.to });
+            if (turn === "b") number++;
+            turn = turn === "w" ? "b" : "w";
+        }
+    } catch {
+        // ignore malformed lines
+    }
+    return out;
+}
+
+function cap(text: string): string {
+    return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 /** Convert an engine principal variation into numbered SAN segments. */
 export function pvToSan(fen: string, pv: string[], max = 4): string[] {
     const out: string[] = [];
