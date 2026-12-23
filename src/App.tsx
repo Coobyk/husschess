@@ -489,6 +489,20 @@ export default function App() {
         [replaceGame, startReview]
     );
 
+    // Header wordmark: back to the empty start page, dropping the loaded game.
+    const resetToStart = useCallback(() => {
+        replaceGame(emptyGame(), 0);
+        setOrientation("w");
+        setPanelTab("engine");
+        setLiveLines([]);
+        setEngineError(null);
+        try {
+            localStorage.removeItem(GAME_KEY);
+        } catch {
+            // ignore storage errors
+        }
+    }, [replaceGame]);
+
     // Restore a game that was put in the URL, and keep the URL in step afterwards.
     const [urlReady, setUrlReady] = useState(false);
 
@@ -765,6 +779,7 @@ export default function App() {
                 panelTab={panelTab}
                 onSelectTab={setPanelTab}
                 onOpenSettings={() => setSettingsOpen(true)}
+                onHome={resetToStart}
                 minimal={emptyState}
             />
 

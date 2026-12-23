@@ -5,15 +5,16 @@ interface Props {
     panelTab: PanelTab;
     onSelectTab: (tab: PanelTab) => void;
     onOpenSettings: () => void;
+    onHome: () => void;
     minimal?: boolean;
 }
 
-export function ChesscomHeader({ panelTab, onSelectTab, onOpenSettings, minimal = false }: Props) {
+export function ChesscomHeader({ panelTab, onSelectTab, onOpenSettings, onHome, minimal = false }: Props) {
     return (
         <>
             <header className="cc-topbar">
                 <div className="cc-topbar-inner">
-                    <button type="button" className="cc-brand" onClick={() => onSelectTab("engine")} title="Husschess analysis">
+                    <button type="button" className="cc-brand" onClick={onHome} title="Husschess — start a new analysis">
                         <img src="/logo-chesscom.svg" alt="" />
                         <span className="cc-brand-word">HUSSCHESS</span>
                     </button>
