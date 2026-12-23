@@ -2483,37 +2483,6 @@ input[type="range"]::-moz-range-thumb {
     color: var(--text);
 }
 
-.example-list {
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
-}
-.example-item {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    text-align: left;
-    background: var(--panel-2);
-    border: 1px solid var(--border);
-    border-radius: 11px;
-    padding: 10px 12px;
-    color: var(--text);
-    transition: border-color 0.14s ease, background 0.14s ease, transform 0.12s ease;
-}
-.example-item:hover {
-    background: var(--panel-3);
-    border-color: var(--accent-strong);
-    transform: translateX(2px);
-}
-.example-title {
-    font-weight: 750;
-    font-size: 14px;
-}
-.example-subtitle {
-    font-size: 12px;
-    color: var(--text-muted);
-}
-
 .settings-body {
     padding: 4px 20px 20px;
     display: flex;
@@ -3684,16 +3653,6 @@ body {
 .ui-lichess .modal-tabs button:hover {
     color: #2b2b2b;
     background: #f6f6f4;
-}
-.ui-lichess .example-item {
-    background: #f8f8f6;
-    border-color: #e2e1de;
-    border-radius: 4px;
-}
-.ui-lichess .example-item:hover {
-    background: #eef5fc;
-    border-color: #b9cde4;
-    transform: none;
 }
 .ui-lichess .settings-toggle-row {
     border-bottom-color: #e5e4e1;

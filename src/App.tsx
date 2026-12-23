@@ -27,7 +27,8 @@ import { SettingsDialog } from "./components/SettingsDialog";
 const SETTINGS_KEY = "husschess:settings:v2";
 const LEGACY_SETTINGS_KEY = "husschess:settings:v1";
 const REVIEW_DEPTH_MIGRATION_KEY = "husschess:review-depth-16:v1";
-const GAME_KEY = "husschess:last-game:v1";
+const GAME_KEY = "husschess:last-game:v2";
+const LEGACY_GAME_KEY = "husschess:last-game:v1";
 
 const DEFAULT_SETTINGS: Settings = {
     ui: "chesscom",
@@ -75,6 +76,8 @@ function emptyGame(): GameData {
 
 function loadInitialGame(): GameData {
     try {
+        // v1 could hold one of the old bundled sample games; drop it on sight.
+        localStorage.removeItem(LEGACY_GAME_KEY);
         const raw = localStorage.getItem(GAME_KEY);
         if (raw) {
             const game = gameFromPgn(raw, "pgn");
@@ -136,14 +139,18 @@ export default function App() {
         if (meta) meta.setAttribute("content", settings.ui === "lichess" ? "#ffffff" : "#262421");
     }, [settings.ui]);
 
-    // Persist the last game.
+    // Persist the last game, but never an untouched starting board.
     useEffect(() => {
         try {
+            if (!game.moves.length && game.startFen === START_FEN) {
+                localStorage.removeItem(GAME_KEY);
+                return;
+            }
             localStorage.setItem(GAME_KEY, game.pgn);
         } catch {
             // ignore
         }
-    }, [game.pgn]);
+    }, [game.pgn, game.moves.length, game.startFen]);
 
     const currentFen = useMemo(() => (ply === 0 ? game.startFen : game.moves[ply - 1].fenAfter), [game, ply]);
     const currentMove = ply > 0 ? game.moves[ply - 1] : null;
