@@ -77,7 +77,9 @@ export function EnginePanel({
                     <Cpu size={16} />
                     <span>{engineInfo?.name || "Stockfish"}</span>
                     <span className="engine-badge">
-                        {engineInfo ? `VPS · ${engineInfo.poolSize}×${engineInfo.threads}` : "VPS"}
+                        {engineInfo
+                            ? `VPS · ${engineInfo.poolSize}×${engineInfo.reviewThreads ?? engineInfo.threads}`
+                            : "VPS"}
                     </span>
                 </div>
                 <button

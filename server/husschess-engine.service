@@ -8,7 +8,7 @@ WorkingDirectory=/home/servitrum/.t3/projects/husschess
 ExecStart=/usr/bin/node server/engine.mjs
 Environment=PORT=8787
 Environment=HOST=127.0.0.1
-Environment=POOL_SIZE=1
+Environment=POOL_SIZE=6
 Environment=THREADS=5
 Restart=always
 RestartSec=2

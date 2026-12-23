@@ -14,7 +14,7 @@ import {
     sideToMove
 } from "./lib/chessUtils";
 import { buildReport, positionKey } from "./lib/analysis";
-import { RemoteEngine, type EngineInfo } from "./lib/engine";
+import { RemoteEngine, analyzeBatch, type EngineInfo } from "./lib/engine";
 import { fetchCloudEval, peekCloudEval, type CloudEvalResult } from "./lib/cloudEval";
 import { playSound } from "./lib/sound";
 import { EXAMPLE_GAMES } from "./data/examples";
@@ -27,6 +27,7 @@ import { SettingsDialog } from "./components/SettingsDialog";
 
 const SETTINGS_KEY = "husschess:settings:v2";
 const LEGACY_SETTINGS_KEY = "husschess:settings:v1";
+const REVIEW_DEPTH_MIGRATION_KEY = "husschess:review-depth-12:v1";
 const GAME_KEY = "husschess:last-game:v1";
 
 const DEFAULT_SETTINGS: Settings = {
@@ -38,7 +39,7 @@ const DEFAULT_SETTINGS: Settings = {
     engineEnabled: true,
     engineDepth: 16,
     engineLines: 2,
-    reviewDepth: 14
+    reviewDepth: 12
 };
 
 function loadSettings(): Settings {
@@ -47,6 +48,11 @@ function loadSettings(): Settings {
         if (!raw) return DEFAULT_SETTINGS;
         const parsed = JSON.parse(raw) as Partial<Settings>;
         const merged: Settings = { ...DEFAULT_SETTINGS, ...parsed };
+        // One-time migration: the old built-in default was 14; move saved defaults to the faster 12-ply review.
+        if (localStorage.getItem(REVIEW_DEPTH_MIGRATION_KEY) !== "1") {
+            localStorage.setItem(REVIEW_DEPTH_MIGRATION_KEY, "1");
+            if (parsed.reviewDepth === 14) merged.reviewDepth = 12;
+        }
         if (merged.ui !== "chesscom" && merged.ui !== "lichess") merged.ui = "chesscom";
         return merged;
     } catch {
@@ -199,7 +205,8 @@ export default function App() {
         const cloudAbort = new AbortController();
 
         // Start the cloud-cache lookup immediately; the VPS stream runs alongside it.
-        fetchCloudEval(currentFen, settings.engineLines, cloudAbort.signal)
+        // Live lookups are prioritized ahead of any review prefetch queue.
+        fetchCloudEval(currentFen, settings.engineLines, cloudAbort.signal, true)
             .then((cloud) => {
                 if (cancelled || cloudSettled || cloud.status !== "ok") return;
                 const cloudEval = cloud.eval;
@@ -283,58 +290,124 @@ export default function App() {
             (async () => {
                 const fens = [targetGame.startFen, ...targetGame.moves.map((m) => m.fenAfter)];
                 const positions: Record<string, PositionEval> = {};
+                const keysInOrder = fens.map(positionKey);
+                const uniqueFens = new Map<string, string>();
+                const pliesByKey = new Map<string, number>();
+                for (let i = 0; i < fens.length; i++) {
+                    const key = keysInOrder[i];
+                    if (!uniqueFens.has(key)) uniqueFens.set(key, fens[i]);
+                    pliesByKey.set(key, (pliesByKey.get(key) ?? 0) + 1);
+                }
+                const uniqueKeys = [...uniqueFens.keys()];
 
-                // Queue throttled Lichess cloud lookups up front so they run in the background
-                // while the VPS engine handles any positions missing from the cloud database.
-                const cloudPromises = new Map<string, Promise<CloudEvalResult>>();
-                for (const fen of fens) {
-                    const key = positionKey(fen);
-                    if (cloudPromises.has(key)) continue;
-                    if (evalCacheRef.current.has(`${key}|${depth}|2`)) continue;
-                    cloudPromises.set(key, fetchCloudEval(fen, 2, controller.signal));
+                let donePlies = 0;
+                const resolved = new Set<string>();
+                const markResolved = (key: string, res: PositionEval) => {
+                    if (resolved.has(key)) return;
+                    resolved.add(key);
+                    positions[key] = res;
+                    donePlies += pliesByKey.get(key) ?? 1;
+                    setReviewProgress({ done: donePlies, total, lastEval: res.lines[0] ?? null });
+                };
+
+                // Warm from the per-session evaluation cache first.
+                const pending: string[] = [];
+                for (const key of uniqueKeys) {
+                    const cached = evalCacheRef.current.get(`${key}|${depth}|2`);
+                    if (cached) markResolved(key, cached);
+                    else pending.push(key);
                 }
 
-                let engineReady = false;
+                // Look up Lichess cloud evaluations a few positions ahead. Keep going while
+                // the game is in the cloud database; stop at the first miss/rate-limit so the
+                // rest of the game falls straight through to the VPS engine instead of waiting.
+                const cloudMiss: CloudEvalResult = { status: "miss", eval: null };
+                const cloudAbort = new AbortController();
+                controller.signal.addEventListener("abort", () => cloudAbort.abort(), { once: true });
+                const cloudQueue = pending.slice();
+                const cloudPromises = new Map<string, Promise<CloudEvalResult>>();
+                let cloudStopped = false;
+                let cloudActive = 0;
+                const stopCloud = () => {
+                    if (cloudStopped) return;
+                    cloudStopped = true;
+                    cloudAbort.abort();
+                    for (const key of cloudQueue) cloudPromises.set(key, Promise.resolve(cloudMiss));
+                    cloudQueue.length = 0;
+                };
+                const startCloud = () => {
+                    if (cloudStopped) return;
+                    while (!cloudStopped && cloudActive < 4 && cloudQueue.length) {
+                        const key = cloudQueue.shift()!;
+                        cloudActive++;
+                        const promise = fetchCloudEval(uniqueFens.get(key)!, 2, cloudAbort.signal).then((cloud) => {
+                            cloudActive--;
+                            const usable =
+                                cloud.status === "ok" &&
+                                !!cloud.eval &&
+                                cloud.eval.depth >= depth &&
+                                cloud.eval.lines.length >= 2;
+                            if (usable) startCloud();
+                            else stopCloud();
+                            return cloud;
+                        });
+                        cloudPromises.set(key, promise);
+                    }
+                };
+                startCloud();
+                // Cloud hits resolve in tens of milliseconds; give the opening positions a brief
+                // window so the batch below only covers what the cloud database does not know.
+                if (cloudPromises.size) {
+                    const cloudSettled = new Promise<void>((resolve) => {
+                        const poll = () => {
+                            if (cloudStopped || (cloudActive === 0 && !cloudQueue.length)) resolve();
+                            else setTimeout(poll, 10);
+                        };
+                        poll();
+                    });
+                    await Promise.race([cloudSettled, new Promise((resolve) => setTimeout(resolve, 500))]);
+                }
+                if (gen !== reviewGenRef.current) return;
+
+                const engineKeys: string[] = [];
+                for (const key of pending) {
+                    if (resolved.has(key)) continue;
+                    const cloudEval = peekCloudEval(uniqueFens.get(key)!, 2);
+                    if (cloudEval && cloudEval.depth >= depth && cloudEval.lines.length >= 2) {
+                        markResolved(key, cloudEval);
+                    } else {
+                        engineKeys.push(key);
+                    }
+                }
+
                 try {
-                    for (let i = 0; i < fens.length; i++) {
-                        if (gen !== reviewGenRef.current) break;
-                        const fen = fens[i];
-                        const key = positionKey(fen);
-                        if (positions[key]) {
-                            setReviewProgress({ done: i + 1, total });
-                            continue;
+                    if (engineKeys.length) {
+                        await engine.init();
+                        if (gen === reviewGenRef.current) setEngineInfo(engine.status);
+                        const BATCH_SIZE = 24;
+                        const chunks: string[][] = [];
+                        for (let i = 0; i < engineKeys.length; i += BATCH_SIZE) {
+                            chunks.push(engineKeys.slice(i, i + BATCH_SIZE));
                         }
-                        const cacheKey = `${key}|${depth}|2`;
-                        let res = evalCacheRef.current.get(cacheKey);
-                        if (!res) {
-                            const cloudPromise = cloudPromises.get(key);
-                            if (cloudPromise) {
-                                const cloud = await cloudPromise;
-                                if (gen !== reviewGenRef.current) break;
-                                if (
-                                    cloud.status === "ok" &&
-                                    cloud.eval &&
-                                    cloud.eval.depth >= depth &&
-                                    cloud.eval.lines.length >= 2
-                                ) {
-                                    res = cloud.eval;
-                                }
-                            }
-                        }
-                        if (!res) {
-                            if (!engineReady) {
-                                await engine.init();
-                                engineReady = true;
-                                if (gen === reviewGenRef.current) setEngineInfo(engine.status);
-                            }
-                            if (gen !== reviewGenRef.current) break;
-                            res = (await engine.analyze(fen, { depth, multipv: 2 })) ?? undefined;
-                        }
-                        if (gen !== reviewGenRef.current) break;
-                        if (!res) continue;
-                        evalCacheRef.current.set(cacheKey, res);
-                        positions[key] = res;
-                        setReviewProgress({ done: i + 1, total, lastEval: res.lines[0] ?? null });
+                        await Promise.all(
+                            chunks.map((chunk) =>
+                                analyzeBatch(
+                                    chunk.map((key) => uniqueFens.get(key)!),
+                                    {
+                                        depth,
+                                        multipv: 2,
+                                        signal: controller.signal,
+                                        onResult: (index, res) => {
+                                            if (gen !== reviewGenRef.current) return;
+                                            const key = chunk[index];
+                                            if (!key || !res) return;
+                                            evalCacheRef.current.set(`${key}|${depth}|2`, res);
+                                            markResolved(key, res);
+                                        }
+                                    }
+                                )
+                            )
+                        );
                     }
                     if (gen === reviewGenRef.current) {
                         const rep = buildReport(targetGame, positions, depth);

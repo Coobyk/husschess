@@ -188,7 +188,7 @@ export function SettingsDialog({ open, settings, engineInfo, onChange, onClose }
                             <SettingsIcon size={15} />
                             <span>
                                 {engineInfo
-                                    ? `${engineInfo.name} runs on the VPS with ${engineInfo.poolSize} worker${engineInfo.poolSize === 1 ? "" : "s"} (${engineInfo.threads} thread${engineInfo.threads === 1 ? "" : "s"} each).`
+                                    ? `${engineInfo.name} runs on the VPS with a pool of ${engineInfo.poolSize} engine${engineInfo.poolSize === 1 ? "" : "s"}; live analysis uses ${engineInfo.threads} thread${engineInfo.threads === 1 ? "" : "s"}, game review spreads the game across the whole pool.`
                                     : "Connecting to Stockfish on the VPS…"}{" "}
                                 Positions are sent to the analysis service only; games are not stored.
                             </span>

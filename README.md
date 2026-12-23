@@ -56,21 +56,31 @@ service with a proxy, or test against the deployed site at https://anal.coobyk.c
 - `GET /health` — engine name, pool size and threads per engine
 - `GET /analyze?fen=…&depth=…&multipv=…` — plain JSON evaluation
 - `GET /analyze?fen=…&depth=…&multipv=…&stream=1` — Server-Sent Events (`lines` updates, then `final`)
+- `GET /analyze-batch?fen=…&fen=…&depth=…&multipv=…` — Server-Sent Events (`result` per position as it
+  finishes, then `done`); up to 96 positions per request
 
-The service runs one engine with five search threads by default (`POOL_SIZE=1`, `THREADS=5`), leaving one of
-the six vCPU threads for the rest of the VPS. Both values can be overridden through the environment. Searches
-have a 30s watchdog (`SEARCH_TIMEOUT_MS`) that sends `stop` if no `bestmove` arrives, and each request is logged
-with its start, completion or early close.
+The service runs a pool of six engines (`POOL_SIZE=6`), one per vCPU. Live analysis gets a single engine with
+five search threads (`THREADS=5`) for depth as fast as possible; batched game review spreads the positions
+across the whole pool with one thread per engine, because six parallel searches finish a game far sooner than
+one engine searching move by move. Both values can be overridden through the environment. Searches have a 30s
+watchdog (`SEARCH_TIMEOUT_MS`) that sends `stop` if no `bestmove` arrives, and each request is logged with its
+start, completion or early close.
 
 Because both the engine and the Fishnet client run as systemd user services, their cgroup CPU weights matter more
 than process nice values. The engine unit sets `CPUWeight=500` and a drop-in for `fishnet.service`
 (`server/fishnet-low-cpu.conf`, installed at `~/.config/systemd/user/fishnet.service.d/10-low-cpu.conf` with
 `CPUWeight=20`) keeps Fishnet from taking half the VPS CPU during local searches.
 
-Live analysis and game review first check Lichess's public `cloud-eval` database through a throttled,
-memoized client (`src/lib/cloudEval.ts`) and race it against the VPS stream. Cloud hits satisfying the
-requested depth and line count return instantly and cancel the VPS search; misses, shallow results and errors
-fall back to the VPS Stockfish engine.
+Live analysis and game review first check Lichess's public `cloud-eval` database through a memoized
+bounded-concurrency client (`src/lib/cloudEval.ts`, 4 requests in flight, 25ms start spacing, 2s request
+timeout) and race it against the VPS stream. Live-position lookups jump ahead of review prefetching.
+Cloud hits satisfying the requested depth and line count return instantly and cancel the VPS search; misses,
+shallow results, timeouts and errors fall back to the VPS Stockfish engine. A 429 from Lichess starts a 4s
+fail-fast cooldown instead of retrying in a loop, and game review stops cloud prefetching at the first
+miss/rate-limit/error so the remaining positions go straight to the VPS. Review defaults to depth 12
+(Balanced) for fast reports; higher depths remain selectable. Whatever the cloud database does not already
+know goes out as one streamed `/engine-api/analyze-batch` request per 24 positions, so a full review no
+longer pays an HTTP round trip per move.
 
 It listens on `127.0.0.1:8787` via the `husschess-engine.service` user systemd unit. Tailscale Funnel publishes it
 at `https://vmd214973.tail18bdfc.ts.net:8443/engine`, and the Cloudflare Worker proxies `/engine-api/*` to that URL.

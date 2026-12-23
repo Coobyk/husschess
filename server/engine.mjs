@@ -17,10 +17,14 @@ const ENGINE_PATH =
     ].find((p) => existsSync(p));
 
 const CPU_THREADS = Math.max(1, availableParallelism());
-const POOL_SIZE = Math.max(1, Math.min(CPU_THREADS, Number(process.env.POOL_SIZE || 1)));
+const POOL_SIZE = Math.max(1, Math.min(CPU_THREADS, Number(process.env.POOL_SIZE || 3)));
 const DEFAULT_THREADS = Math.max(1, Math.min(5, CPU_THREADS - 1));
 const THREADS_PER_ENGINE = Math.max(1, Math.min(CPU_THREADS, Number(process.env.THREADS || DEFAULT_THREADS)));
+// Batch review spreads the machine across the whole pool, so each engine gets a
+// slice of the cores instead of all of them.
+const BATCH_THREADS = Math.max(1, Math.min(THREADS_PER_ENGINE, Math.round(CPU_THREADS / POOL_SIZE)));
 const MAX_QUEUE = 24;
+const MAX_BATCH = 96;
 const SEARCH_TIMEOUT_MS = Math.max(2000, Number(process.env.SEARCH_TIMEOUT_MS || 30000));
 const REQUEST_LOG = process.env.REQUEST_LOG !== "0";
 
@@ -124,6 +128,7 @@ class Engine {
         this.waiters = [];
         this.buffer = "";
         this.searchTimer = null;
+        this.threads = THREADS_PER_ENGINE;
     }
 
     start() {
@@ -239,10 +244,19 @@ class Engine {
         }
     }
 
-    async analyze({ fen, side, depth, multipv, movetime, onLines, signal }) {
+    async analyze({ fen, side, depth, multipv, movetime, threads, onLines, signal }) {
         await this.start();
         if (signal?.aborted) throw new Error("Aborted");
         if (this.active) throw new Error("Engine busy");
+        const wantedThreads = Math.max(1, Math.min(CPU_THREADS, threads || THREADS_PER_ENGINE));
+        if (wantedThreads !== this.threads) {
+            this.threads = wantedThreads;
+            this.send(`setoption name Threads value ${wantedThreads}`);
+            const synced = this.waitFor((line) => line === "readyok", 5000);
+            this.send("isready");
+            await synced;
+            if (signal?.aborted) throw new Error("Aborted");
+        }
         this.send(`setoption name MultiPV value ${multipv}`);
         this.send(`position fen ${fen}`);
 
@@ -378,6 +392,7 @@ class Pool {
             engine: this.engines[0]?.name || "Stockfish",
             poolSize: this.engines.length,
             threadsPerEngine: THREADS_PER_ENGINE,
+            reviewThreadsPerEngine: BATCH_THREADS,
             busy: this.inFlight,
             queued: this.waiting.length
         };
@@ -422,6 +437,28 @@ function sendJson(res, status, body) {
     res.end(JSON.stringify(body));
 }
 
+function parseBatchRequest(url) {
+    const rawFens = url.searchParams.getAll("fen").map((fen) => fen.trim());
+    if (!rawFens.length) return { error: "Missing fen" };
+    if (rawFens.length > MAX_BATCH) return { error: `Too many positions (max ${MAX_BATCH})` };
+    const depth = clamp(url.searchParams.get("depth"), 4, 22, 12);
+    const multipv = clamp(url.searchParams.get("multipv"), 1, 5, 2);
+    const items = [];
+    for (const raw of rawFens) {
+        if (!raw || raw.length > 120) {
+            items.push({ error: "Invalid fen" });
+            continue;
+        }
+        try {
+            const chess = new Chess(raw);
+            items.push({ fen: chess.fen(), side: chess.turn() });
+        } catch {
+            items.push({ error: "Invalid fen" });
+        }
+    }
+    return { items, depth, multipv };
+}
+
 const server = createServer(async (req, res) => {
     if (req.method === "OPTIONS") {
         res.writeHead(204, CORS);
@@ -441,6 +478,76 @@ const server = createServer(async (req, res) => {
             sendJson(res, 200, info);
         } catch (err) {
             sendJson(res, 500, { ok: false, error: err.message });
+        }
+        return;
+    }
+
+    if (url.pathname === "/analyze-batch") {
+        const batch = parseBatchRequest(url);
+        if (batch.error) {
+            sendJson(res, 400, { error: batch.error });
+            return;
+        }
+        res.writeHead(200, {
+            "Content-Type": "text/event-stream; charset=utf-8",
+            "Cache-Control": "no-cache, no-transform",
+            Connection: "keep-alive",
+            "X-Accel-Buffering": "no",
+            ...CORS
+        });
+        res.write(`: husschess batch\n\n`);
+
+        const controller = new AbortController();
+        let finished = false;
+        let closed = false;
+        const startedAt = Date.now();
+        res.on("close", () => {
+            if (!finished) {
+                closed = true;
+                log(`[batch] client closed early after ${Date.now() - startedAt}ms (${batch.items.length} positions) -> abort`);
+                controller.abort();
+            }
+        });
+
+        const emit = (event, payload) => {
+            if (closed || finished || res.writableEnded) return;
+            res.write(`event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`);
+        };
+
+        log(`[batch] start ${batch.depth}/${batch.multipv} positions=${batch.items.length} pool=${POOL_SIZE}×${BATCH_THREADS}`);
+        await pool.initializing;
+
+        try {
+            await Promise.all(
+                batch.items.map(async (item, index) => {
+                    if (item.error) {
+                        emit("result", { index, result: null, error: item.error });
+                        return;
+                    }
+                    try {
+                        const result = await pool.run(
+                            {
+                                fen: item.fen,
+                                side: item.side,
+                                depth: batch.depth,
+                                multipv: batch.multipv,
+                                threads: BATCH_THREADS
+                            },
+                            controller.signal
+                        );
+                        emit("result", { index, result });
+                    } catch (err) {
+                        emit("result", { index, result: null, error: err.message || "Analysis failed" });
+                    }
+                })
+            );
+            if (!closed) {
+                log(`[batch] done in ${Date.now() - startedAt}ms (${batch.items.length} positions)`);
+                emit("done", { elapsedMs: Date.now() - startedAt });
+            }
+        } finally {
+            finished = true;
+            if (!res.writableEnded) res.end();
         }
         return;
     }
@@ -498,6 +605,7 @@ const server = createServer(async (req, res) => {
                 depth: parsed.depth,
                 multipv: parsed.multipv,
                 movetime: parsed.movetime,
+                threads: THREADS_PER_ENGINE,
                 onLines
             },
             controller.signal

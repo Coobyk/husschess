@@ -59,7 +59,7 @@ function ReviewProgressBar({ progress, onCancel }: { progress: ReviewProgress; o
         <div className="review-progress">
             <div className="review-progress-info">
                 <span>
-                    <Loader2 size={14} className="spin" /> Analysing position {progress.done} of {progress.total}
+                    <Loader2 size={14} className="spin" /> Analysing {progress.done} of {progress.total} positions
                     {progress.lastEval ? (
                         <span className={`progress-eval ${progress.lastEval.whiteScore >= 0 ? "eval-pos" : "eval-neg"}`}>
                             {formatEval(progress.lastEval.whiteType, progress.lastEval.whiteScore)}
@@ -84,10 +84,10 @@ function DepthSelect({ value, onChange, disabled }: { value: number; onChange: (
     return (
         <select className="review-depth-select" value={value} onChange={(e) => onChange(Number(e.target.value))} title="Review depth" disabled={disabled}>
             <option value={10}>Fast · 10</option>
-            <option value={12}>Quick · 12</option>
-            <option value={14}>Balanced · 14</option>
-            <option value={16}>Strong · 16</option>
-            <option value={18}>Deep · 18</option>
+            <option value={12}>Balanced · 12</option>
+            <option value={14}>Strong · 14</option>
+            <option value={16}>Deep · 16</option>
+            <option value={18}>Max · 18</option>
         </select>
     );
 }

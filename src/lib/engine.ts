@@ -4,6 +4,7 @@ export interface EngineInfo {
     name: string;
     poolSize: number;
     threads: number;
+    reviewThreads?: number;
 }
 
 const ENGINE_BASE = "/engine-api";
@@ -55,7 +56,9 @@ export class RemoteEngine {
                 const info: EngineInfo = {
                     name: typeof data.engine === "string" ? data.engine : "Stockfish",
                     poolSize: typeof data.poolSize === "number" ? data.poolSize : 1,
-                    threads: typeof data.threadsPerEngine === "number" ? data.threadsPerEngine : 1
+                    threads: typeof data.threadsPerEngine === "number" ? data.threadsPerEngine : 1,
+                    reviewThreads:
+                        typeof data.reviewThreadsPerEngine === "number" ? data.reviewThreadsPerEngine : undefined
                 };
                 this.status = info;
                 this.loaded = true;
@@ -182,4 +185,85 @@ export class RemoteEngine {
             if (this.abort === controller) this.abort = null;
         }
     }
+}
+
+export interface BatchAnalysisOptions {
+    depth: number;
+    multipv?: number;
+    signal?: AbortSignal;
+    onResult?: (index: number, result: PositionEval | null) => void;
+}
+
+/**
+ * Analyse many positions from one streamed request. The VPS fans the positions
+ * out across its whole Stockfish pool and streams each result as it lands, so a
+ * game review no longer pays an HTTP round trip per move.
+ */
+export async function analyzeBatch(fens: string[], options: BatchAnalysisOptions): Promise<void> {
+    if (!fens.length) return;
+    const params = new URLSearchParams({
+        depth: String(options.depth),
+        multipv: String(Math.max(1, Math.min(5, options.multipv ?? 2)))
+    });
+    for (const fen of fens) params.append("fen", fen);
+
+    const res = await fetch(`${ENGINE_BASE}/analyze-batch?${params.toString()}`, {
+        signal: options.signal,
+        cache: "no-store",
+        headers: { Accept: "text/event-stream" }
+    });
+    if (!res.ok) {
+        let payload: unknown = null;
+        try {
+            payload = await res.json();
+        } catch {
+            // ignore non-JSON errors
+        }
+        throw new Error(parseError(payload, `Analysis failed (HTTP ${res.status}).`));
+    }
+    if (!res.body) throw new Error("Streaming response is not available.");
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let failure: Error | null = null;
+
+    const handleBlock = (block: string) => {
+        let event = "message";
+        const dataLines: string[] = [];
+        for (const rawLine of block.split(/\r?\n/)) {
+            if (rawLine.startsWith("event:")) event = rawLine.slice(6).trim();
+            else if (rawLine.startsWith("data:")) dataLines.push(rawLine.slice(5).trim());
+        }
+        if (!dataLines.length) return;
+        let data: unknown;
+        try {
+            data = JSON.parse(dataLines.join("\n"));
+        } catch {
+            return;
+        }
+        if (event === "result" && data && typeof data === "object") {
+            const payload = data as { index?: unknown; result?: unknown };
+            if (typeof payload.index === "number") {
+                options.onResult?.(payload.index, (payload.result as PositionEval | null) ?? null);
+            }
+        } else if (event === "error") {
+            failure = new Error(parseError(data, "Analysis failed."));
+        }
+    };
+
+    while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let sep;
+        while ((sep = buffer.indexOf("\n\n")) >= 0) {
+            const block = buffer.slice(0, sep);
+            buffer = buffer.slice(sep + 2);
+            handleBlock(block);
+        }
+        if (failure) throw failure;
+    }
+    if (buffer.trim()) handleBlock(buffer);
+    if (failure) throw failure;
 }
