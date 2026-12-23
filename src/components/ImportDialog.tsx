@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { ClipboardPaste, FileText, Globe, Link2, Loader2, Upload, X } from "lucide-react";
+import { ClipboardPaste, FileText, Link2, Loader2, Upload, X } from "lucide-react";
 import type { GameData } from "../types";
 import { gameFromPgn, normalizeFenInput } from "../lib/chessUtils";
-import { EXAMPLE_GAMES } from "../data/examples";
 
 interface Props {
     open: boolean;
@@ -11,10 +10,10 @@ interface Props {
     onLoadFen: (fen: string) => void;
 }
 
-type Tab = "pgn" | "url" | "fen" | "examples";
+type Tab = "url" | "pgn" | "fen";
 
 export function ImportDialog({ open, onClose, onLoadGame, onLoadFen }: Props) {
-    const [tab, setTab] = useState<Tab>("pgn");
+    const [tab, setTab] = useState<Tab>("url");
     const [pgnText, setPgnText] = useState("");
     const [url, setUrl] = useState("");
     const [fen, setFen] = useState("");
@@ -74,7 +73,7 @@ export function ImportDialog({ open, onClose, onLoadGame, onLoadFen }: Props) {
     const importUrl = async () => {
         const raw = url.trim();
         if (!raw) {
-            setError("Paste a Lichess or Chess.com game link first.");
+            setError("Paste a Lichess game link first.");
             return;
         }
         // If someone pasted a PGN into the link box, just use it.
@@ -142,8 +141,8 @@ export function ImportDialog({ open, onClose, onLoadGame, onLoadFen }: Props) {
             <div className="modal import-modal" role="dialog" aria-modal="true" aria-label="Import a game">
                 <div className="modal-head">
                     <div>
-                        <h2>Import a game</h2>
-                        <p className="muted small">Load a PGN, fetch a game link, or set up a position from FEN.</p>
+                        <h2>Analyse a game</h2>
+                        <p className="muted small">Paste a Lichess game link to review it.</p>
                     </div>
                     <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
                         <X size={20} />
@@ -151,17 +150,14 @@ export function ImportDialog({ open, onClose, onLoadGame, onLoadFen }: Props) {
                 </div>
 
                 <div className="modal-tabs">
+                    <button type="button" className={tab === "url" ? "active" : ""} onClick={() => { setTab("url"); setError(null); }}>
+                        <Link2 size={15} /> Lichess link
+                    </button>
                     <button type="button" className={tab === "pgn" ? "active" : ""} onClick={() => { setTab("pgn"); setError(null); }}>
                         <ClipboardPaste size={15} /> PGN
                     </button>
-                    <button type="button" className={tab === "url" ? "active" : ""} onClick={() => { setTab("url"); setError(null); }}>
-                        <Link2 size={15} /> Game link
-                    </button>
                     <button type="button" className={tab === "fen" ? "active" : ""} onClick={() => { setTab("fen"); setError(null); }}>
                         <FileText size={15} /> Position (FEN)
-                    </button>
-                    <button type="button" className={tab === "examples" ? "active" : ""} onClick={() => { setTab("examples"); setError(null); }}>
-                        <Globe size={15} /> Famous games
                     </button>
                 </div>
 
@@ -217,13 +213,13 @@ export function ImportDialog({ open, onClose, onLoadGame, onLoadFen }: Props) {
                     {tab === "url" && (
                         <div className="import-tab">
                             <label className="field-label" htmlFor="import-url">
-                                Game URL
+                                Lichess game link
                             </label>
                             <div className="input-row">
                                 <input
                                     id="import-url"
                                     className="text-input"
-                                    placeholder="https://lichess.org/abcdefgh or https://www.chess.com/game/live/…"
+                                    placeholder="https://lichess.org/abcdefgh"
                                     value={url}
                                     onChange={(e) => {
                                         setUrl(e.target.value);
@@ -238,8 +234,8 @@ export function ImportDialog({ open, onClose, onLoadGame, onLoadFen }: Props) {
                                 </button>
                             </div>
                             <div className="import-note-card">
-                                <strong>Lichess links</strong> work directly from the game URL. For <strong>Chess.com</strong>,
-                                download the PGN from the game menu and paste it in the PGN tab if automatic import is blocked.
+                                Copy the link from the game page on Lichess — <code>https://lichess.org/abcdefgh</code> — and press
+                                Enter. Chess.com links work when their API allows it; otherwise paste the PGN.
                             </div>
                         </div>
                     )}
@@ -270,22 +266,6 @@ export function ImportDialog({ open, onClose, onLoadGame, onLoadFen }: Props) {
                                 Load any position, then play moves on the board to explore it with the engine and run a
                                 review on the line you build.
                             </p>
-                        </div>
-                    )}
-
-                    {tab === "examples" && (
-                        <div className="example-list">
-                            {EXAMPLE_GAMES.map((ex) => (
-                                <button
-                                    type="button"
-                                    key={ex.id}
-                                    className="example-item"
-                                    onClick={() => loadPgn(ex.pgn, "example")}
-                                >
-                                    <span className="example-title">{ex.title}</span>
-                                    <span className="example-subtitle">{ex.subtitle}</span>
-                                </button>
-                            ))}
                         </div>
                     )}
 

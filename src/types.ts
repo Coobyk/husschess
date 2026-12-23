@@ -35,7 +35,7 @@ export interface GameData {
     headers: Record<string, string>;
     result?: string;
     pgn: string;
-    source: "pgn" | "example" | "url" | "fen";
+    source: "pgn" | "url" | "fen";
 }
 
 export interface EngineLine {

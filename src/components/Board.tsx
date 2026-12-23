@@ -417,11 +417,6 @@ export function Board({
                                     {square[1]}
                                 </span>
                             )}
-                            {classificationMark?.square === square && (
-                                <span className="board-classification-mark">
-                                    <ClassificationIcon type={classificationMark.classification} size={22} />
-                                </span>
-                            )}
                         </div>
                     );
                 })}
@@ -448,6 +443,20 @@ export function Board({
                     );
                 })}
             </div>
+
+            {classificationMark && (
+                <div className="board-marks">
+                    <span
+                        className="board-classification-mark"
+                        style={{
+                            gridColumn: visualXY(classificationMark.square, orientation).x + 1,
+                            gridRow: visualXY(classificationMark.square, orientation).y + 1
+                        }}
+                    >
+                        <ClassificationIcon type={classificationMark.classification} size={22} />
+                    </span>
+                </div>
+            )}
 
             <svg className="board-arrows" viewBox="0 0 8 8" preserveAspectRatio="none" aria-hidden="true">
                 {arrows.map((arrow, idx) => {

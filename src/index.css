@@ -1018,11 +1018,21 @@ kbd {
     color: var(--coord-dark);
 }
 
-.board-classification-mark {
+.board-marks {
     position: absolute;
-    top: 2px;
-    right: 2px;
-    z-index: 4;
+    inset: 0;
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    grid-template-rows: repeat(8, 1fr);
+    pointer-events: none;
+    z-index: 5;
+}
+
+.board-classification-mark {
+    position: relative;
+    justify-self: end;
+    align-self: start;
+    margin: 2px;
     pointer-events: none;
     filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
 }

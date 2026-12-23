@@ -16,8 +16,8 @@ interfaces styled after Chess.com and Lichess. No account and no analysis quota.
   interface from the header or Settings; the choice persists in `localStorage`.
 - **Board interaction** — drag or click pieces, legal-move highlights, promotion picker, board flip, keyboard
   navigation (`←`/`→`, `F`), captured pieces and material count.
-- **Imports** — paste a PGN, upload a `.pgn` file, load a Lichess or Chess.com game link, load a FEN position, or
-  pick one of the built-in famous games.
+- **Imports** — paste a Lichess game link, a PGN, or a FEN position (the import dialog opens on the Lichess link
+  field).
 - **Opening explorer** — local opening-book naming for positions (Lichess `chess-openings` dataset) plus live
   Lichess Masters and Lichess community explorer lookups.
 - **Settings** — interface style, coordinates, legal moves, piece animation, sound and engine defaults. Settings

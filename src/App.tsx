@@ -17,7 +17,6 @@ import { buildReport, positionKey } from "./lib/analysis";
 import { RemoteEngine, analyzeBatch, type EngineInfo } from "./lib/engine";
 import { fetchCloudEval, peekCloudEval, type CloudEvalResult } from "./lib/cloudEval";
 import { playSound } from "./lib/sound";
-import { EXAMPLE_GAMES } from "./data/examples";
 import { BoardArea } from "./components/BoardArea";
 import { AnalysisPanel, type PanelTab, type ReviewProgress } from "./components/AnalysisPanel";
 import { ChesscomHeader } from "./components/ChesscomHeader";
@@ -60,6 +59,19 @@ function loadSettings(): Settings {
     }
 }
 
+function emptyGame(): GameData {
+    const headers = { White: "White", Black: "Black", Result: "*" };
+    return {
+        id: "game-start",
+        startFen: START_FEN,
+        moves: [],
+        headers,
+        result: "*",
+        pgn: buildPgn(START_FEN, headers, []),
+        source: "fen"
+    };
+}
+
 function loadInitialGame(): GameData {
     try {
         const raw = localStorage.getItem(GAME_KEY);
@@ -68,9 +80,9 @@ function loadInitialGame(): GameData {
             if (game.moves.length || game.startFen !== START_FEN) return game;
         }
     } catch {
-        // fall through to example
+        // fall through to an empty board
     }
-    return gameFromPgn(EXAMPLE_GAMES[0].pgn, "example");
+    return emptyGame();
 }
 
 export default function App() {
@@ -193,9 +205,22 @@ export default function App() {
         const cached = evalCacheRef.current.get(cacheKey);
         if (cached) {
             setLiveLines(cached.lines.slice(0, settings.engineLines));
-        } else if (report?.positions[gameKeySafe]) {
-            setLiveLines(report.positions[gameKeySafe].lines.slice(0, settings.engineLines));
-        } else if (cloudCached) {
+            setLiveSearching(false);
+            setEngineError(null);
+            return;
+        }
+        // A finished review has already evaluated this position; reuse it instead of
+        // starting the engine over every time you step through the game.
+        const reviewed =
+            report?.positions[gameKeySafe] ??
+            evalCacheRef.current.get(`${gameKeySafe}|${settings.reviewDepth}|2`);
+        if (reviewed) {
+            setLiveLines(reviewed.lines.slice(0, settings.engineLines));
+            setLiveSearching(false);
+            setEngineError(null);
+            return;
+        }
+        if (cloudCached) {
             setLiveLines(cloudCached.lines.slice(0, settings.engineLines));
         } else {
             setLiveLines([]);
@@ -252,7 +277,7 @@ export default function App() {
             engine.stop();
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [currentFen, gameKeySafe, settings.engineEnabled, settings.engineDepth, settings.engineLines, reviewRunning]);
+    }, [currentFen, gameKeySafe, settings.engineEnabled, settings.engineDepth, settings.engineLines, settings.reviewDepth, reviewRunning, report]);
 
     const cancelReview = useCallback(() => {
         reviewGenRef.current++;
