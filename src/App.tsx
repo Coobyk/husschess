@@ -17,6 +17,7 @@ import { buildReport, positionKey } from "./lib/analysis";
 import { RemoteEngine, analyzeBatch, type EngineInfo } from "./lib/engine";
 import { fetchCloudEval, peekCloudEval, type CloudEvalResult } from "./lib/cloudEval";
 import { playSound } from "./lib/sound";
+import { readGameFromUrl, syncGameUrl } from "./lib/gameUrl";
 import { BoardArea } from "./components/BoardArea";
 import { AnalysisPanel, ReviewProgressBar, type PanelTab, type ReviewProgress } from "./components/AnalysisPanel";
 import { ChesscomHeader } from "./components/ChesscomHeader";
@@ -487,6 +488,34 @@ export default function App() {
         },
         [replaceGame, startReview]
     );
+
+    // Restore a game that was put in the URL, and keep the URL in step afterwards.
+    const [urlReady, setUrlReady] = useState(false);
+
+    useEffect(() => {
+        let cancelled = false;
+        (async () => {
+            try {
+                const fromUrl = await readGameFromUrl();
+                if (!cancelled && fromUrl) {
+                    replaceGame(fromUrl.game, fromUrl.ply);
+                    if (fromUrl.game.moves.length) setTimeout(() => startReview(fromUrl.game), 30);
+                }
+            } finally {
+                if (!cancelled) setUrlReady(true);
+            }
+        })();
+        return () => {
+            cancelled = true;
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    useEffect(() => {
+        if (!urlReady) return;
+        const hasGame = game.moves.length > 0 || game.startFen !== START_FEN;
+        void syncGameUrl(hasGame ? game : null, ply);
+    }, [urlReady, game.pgn, game.moves.length, game.startFen, ply]);
 
     const loadFen = useCallback(
         (fen: string) => {

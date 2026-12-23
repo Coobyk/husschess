@@ -24,6 +24,8 @@ a PGN or a FEN and the review starts by itself. No account and no analysis quota
   Lichess Masters and Lichess community explorer lookups.
 - **Settings** — coordinates, legal moves, piece animation, sound and engine defaults. Settings and the last
   loaded game persist in `localStorage`.
+- **Shareable state** — the loaded game and current move live in the URL (`?pgn=` gzipped, `&ply=`), so a refresh
+  restores the board, the move you were on and the review, and the link can be shared as-is.
 
 ## Tech stack
 
