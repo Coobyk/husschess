@@ -175,6 +175,14 @@ export function Board({
         dragRef.current = null;
     }, [fen, orientation]);
 
+    // Keep the DOM order pinned to creation order. Re-ordering keyed nodes while
+    // their transform changes makes the browser drop the move transition, which
+    // is why pieces used to move instantly instead of sliding.
+    const orderedPieces = useMemo(
+        () => [...pieces].sort((a, b) => Number(a.id.slice(2)) - Number(b.id.slice(2))),
+        [pieces]
+    );
+
     const turn = sideToMove(fen);
     const checkSquare = useMemo(() => {
         try {
@@ -423,7 +431,7 @@ export function Board({
             </div>
 
             <div className="board-pieces">
-                {pieces.map((p) => {
+                {orderedPieces.map((p) => {
                     const pos = visualXY(p.square, orientation);
                     const isDraggingSource = drag && drag.from === p.square;
                     return (
