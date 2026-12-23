@@ -26,7 +26,7 @@ import { SettingsDialog } from "./components/SettingsDialog";
 
 const SETTINGS_KEY = "husschess:settings:v2";
 const LEGACY_SETTINGS_KEY = "husschess:settings:v1";
-const REVIEW_DEPTH_MIGRATION_KEY = "husschess:review-depth-12:v1";
+const REVIEW_DEPTH_MIGRATION_KEY = "husschess:review-depth-16:v1";
 const GAME_KEY = "husschess:last-game:v1";
 
 const DEFAULT_SETTINGS: Settings = {
@@ -38,7 +38,7 @@ const DEFAULT_SETTINGS: Settings = {
     engineEnabled: true,
     engineDepth: 16,
     engineLines: 2,
-    reviewDepth: 12
+    reviewDepth: 16
 };
 
 function loadSettings(): Settings {
@@ -47,10 +47,11 @@ function loadSettings(): Settings {
         if (!raw) return DEFAULT_SETTINGS;
         const parsed = JSON.parse(raw) as Partial<Settings>;
         const merged: Settings = { ...DEFAULT_SETTINGS, ...parsed };
-        // One-time migration: the old built-in default was 14; move saved defaults to the faster 12-ply review.
+        // One-time migration: earlier builds defaulted review depth to 14, then 12.
+        // Move saved defaults up to 16 so review matches live analysis.
         if (localStorage.getItem(REVIEW_DEPTH_MIGRATION_KEY) !== "1") {
             localStorage.setItem(REVIEW_DEPTH_MIGRATION_KEY, "1");
-            if (parsed.reviewDepth === 14) merged.reviewDepth = 12;
+            if (parsed.reviewDepth === 12 || parsed.reviewDepth === 14) merged.reviewDepth = 16;
         }
         if (merged.ui !== "chesscom" && merged.ui !== "lichess") merged.ui = "chesscom";
         return merged;

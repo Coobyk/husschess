@@ -77,10 +77,11 @@ timeout) and race it against the VPS stream. Live-position lookups jump ahead of
 Cloud hits satisfying the requested depth and line count return instantly and cancel the VPS search; misses,
 shallow results, timeouts and errors fall back to the VPS Stockfish engine. A 429 from Lichess starts a 4s
 fail-fast cooldown instead of retrying in a loop, and game review stops cloud prefetching at the first
-miss/rate-limit/error so the remaining positions go straight to the VPS. Review defaults to depth 12
-(Balanced) for fast reports; higher depths remain selectable. Whatever the cloud database does not already
-know goes out as one streamed `/engine-api/analyze-batch` request per 24 positions, so a full review no
-longer pays an HTTP round trip per move.
+miss/rate-limit/error so the remaining positions go straight to the VPS. Review defaults to depth 16 to
+match live analysis, now that the pool gets through a whole game in seconds; shallower depths remain
+selectable. Whatever the cloud database does not already know goes out as one streamed
+`/engine-api/analyze-batch` request per 24 positions, so a full review no longer pays an HTTP round trip
+per move.
 
 It listens on `127.0.0.1:8787` via the `husschess-engine.service` user systemd unit. Tailscale Funnel publishes it
 at `https://vmd214973.tail18bdfc.ts.net:8443/engine`, and the Cloudflare Worker proxies `/engine-api/*` to that URL.
