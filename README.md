@@ -15,23 +15,30 @@ a PGN or a FEN and the review starts by itself. No account and no analysis quota
 - **Live engine** — the VPS Stockfish pool evaluates the current position with MultiPV (1–3 lines), adjustable
   depth, principal variations and a best-move arrow. Live updates stream over Server-Sent Events.
 - **Board interaction** — drag or click pieces, legal-move highlights, promotion picker, board flip, keyboard
-  navigation (`←`/`→`, `F`), captured pieces and material count.
+  navigation (`←`/`→`, `F`, `[`/`]` for the next key moment, `?` for the shortcut sheet), captured pieces and
+  material count.
 - **One input** — a single field at the top of the page takes a Lichess game link, a Lichess username, a PGN or a
   FEN; the kind is detected from what you paste and the game review starts automatically.
-- **Username search** — type a Lichess username to list that player's recent games (opponents, ratings, result,
-  speed, date, ECO) and open any of them straight into a review.
+- **Usernames & side filter** — type a Lichess username to list that player's recent games and open any of them
+  straight into a review; the report can then be filtered to show only one player's moves and key moments.
 - **Opening explorer** — local opening-book naming for positions (Lichess `chess-openings` dataset) plus live
   Lichess Masters and Lichess community explorer lookups.
-- **Settings** — coordinates, legal moves, piece animation, sound and engine defaults. Settings and the last
-  loaded game persist in `localStorage`.
-- **Shareable state** — the loaded game and current move live in the URL (`?pgn=` gzipped, `&ply=`), so a refresh
-  restores the board, the move you were on and the review, and the link can be shared as-is.
+- **Usable anywhere** — touch-sized controls, safe-area padding and a PWA manifest so the site can be installed
+  on a phone or iPad.
+- **Settings** — coordinates, legal moves, piece animation, sound, board visuals (eval bar, best-move arrow,
+  move badges), explanations and engine defaults. Settings and the last loaded game persist in `localStorage`.
+- **Shareable state** — the loaded game and current move live in the URL (`?pgn=` gzipped, `&ply=`, or `?fen=`
+  for a bare position), so a refresh restores the board, the move you were on and the review.
+- **Caching** — evaluations are cached on the VPS (file-backed, survives restarts) and finished reports are kept
+  in the browser's IndexedDB, so re-opening a game is instant.
+- **Annotated PGN** — downloading a PGN after a review includes `[%eval]` scores, classifications and the short
+  explanation for key moves.
 
 ## Tech stack
 
 - React 18 + TypeScript + Vite
 - [`chess.js`](https://github.com/jhlywa/chess.js) for move generation and PGN parsing
-- [`lucide-react`](https://lucide.dev/) icons
+- [LunIcons](https://lunicons.app/) icons
 - Cloudflare Pages static hosting + Pages Functions (`/api/import`)
 - Cloudflare Worker (`husschess-proxy`) serving `anal.coobyk.com` and proxying `/engine-api/*` to the VPS
 - Stockfish service (`server/engine.mjs`) on the VPS, exposed through Tailscale Funnel

@@ -1,7 +1,9 @@
+import { Chess } from "chess.js";
 import type { GameData } from "../types";
-import { gameFromPgn } from "./chessUtils";
+import { START_FEN, buildPgn, gameFromPgn, normalizeFenInput } from "./chessUtils";
 
 const PGN_PARAM = "pgn";
+const FEN_PARAM = "fen";
 const PLY_PARAM = "ply";
 const GZIP_PREFIX = "g.";
 const RAW_PREFIX = "r.";
@@ -45,7 +47,29 @@ export async function readGameFromUrl(): Promise<{ game: GameData; ply: number }
     if (typeof window === "undefined") return null;
     const params = new URLSearchParams(window.location.search);
     const raw = params.get(PGN_PARAM);
-    if (!raw) return null;
+    if (!raw) {
+        const rawFen = params.get(FEN_PARAM);
+        if (!rawFen) return null;
+        try {
+            const fen = normalizeFenInput(rawFen);
+            new Chess(fen);
+            const headers = { White: "White", Black: "Black", Result: "*" };
+            return {
+                game: {
+                    id: "game-fen",
+                    startFen: fen,
+                    moves: [],
+                    headers,
+                    result: "*",
+                    pgn: buildPgn(fen, headers, []),
+                    source: "fen"
+                },
+                ply: 0
+            };
+        } catch {
+            return null;
+        }
+    }
 
     let pgn: string | null = null;
     if (raw.startsWith(GZIP_PREFIX)) pgn = await gunzip(fromBase64Url(raw.slice(GZIP_PREFIX.length)));
@@ -70,12 +94,23 @@ export async function syncGameUrl(game: GameData | null, ply: number): Promise<v
     const previous = url.searchParams.get(PGN_PARAM);
 
     if (!game) {
-        if (!previous) return;
+        if (!previous && !url.searchParams.has(FEN_PARAM) && !url.searchParams.has(PLY_PARAM)) return;
         url.searchParams.delete(PGN_PARAM);
+        url.searchParams.delete(FEN_PARAM);
         url.searchParams.delete(PLY_PARAM);
         window.history.replaceState(null, "", url.toString());
         return;
     }
+
+    // A bare position reads much better as ?fen= than as a compressed PGN.
+    if (!game.moves.length && game.startFen !== START_FEN) {
+        url.searchParams.delete(PGN_PARAM);
+        url.searchParams.delete(PLY_PARAM);
+        url.searchParams.set(FEN_PARAM, game.startFen);
+        window.history.replaceState(null, "", url.toString());
+        return;
+    }
+    url.searchParams.delete(FEN_PARAM);
 
     const compressed = await gzip(game.pgn);
     const next = compressed ? `${GZIP_PREFIX}${toBase64Url(compressed)}` : `${RAW_PREFIX}${game.pgn}`;

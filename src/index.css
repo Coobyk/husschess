@@ -4337,3 +4337,156 @@ body {
         height: 28px;
     }
 }
+
+/* ============================================================
+   Quality-of-life additions: key moments, side filter, shortcuts
+   ============================================================ */
+
+.report-side-filter {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+}
+.report-side-filter .segmented button {
+    max-width: 140px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.analyze-paste {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    flex: none;
+    border: 1px solid #45423f;
+    border-radius: 8px;
+    background: #302e2b;
+    color: #c9c7c3;
+    cursor: pointer;
+    transition: background 0.12s ease, color 0.12s ease;
+}
+.analyze-paste:hover {
+    background: #3a3835;
+    color: #ffffff;
+}
+.shortcut-list {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+.shortcut-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    font-size: 13.5px;
+}
+.shortcut-keys {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex: none;
+}
+.shortcut-keys kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 26px;
+    padding: 3px 7px;
+    border: 1px solid #45423f;
+    border-radius: 6px;
+    background: #302e2b;
+    color: #e8e6e3;
+    font-family: var(--mono);
+    font-size: 12px;
+}
+.shortcut-label {
+    color: var(--text-muted);
+    text-align: right;
+}
+
+/* Touch and phone / tablet ergonomics */
+
+button,
+a {
+    -webkit-tap-highlight-color: transparent;
+}
+.cc-move-controls button,
+.cc-tabs button,
+.analyze-submit,
+.cc-icon-btn {
+    touch-action: manipulation;
+}
+
+@media (pointer: coarse) {
+    .cc-move-controls button {
+        width: 42px;
+        height: 42px;
+    }
+    .cc-tabs button {
+        min-height: 42px;
+    }
+    .cc-icon-btn {
+        min-width: 40px;
+        min-height: 40px;
+    }
+    .analyze-submit {
+        min-height: 42px;
+    }
+    .cc-underboard {
+        min-height: 56px;
+    }
+}
+
+@media (max-width: 640px) {
+    .analyze-input {
+        /* 16px stops iOS Safari from zooming in when the field is focused. */
+        font-size: 16px;
+    }
+    .cc-underboard {
+        flex-wrap: wrap;
+        justify-content: center;
+        row-gap: 2px;
+    }
+    .cc-move-controls {
+        flex-wrap: wrap;
+        justify-content: center;
+        row-gap: 2px;
+    }
+    .cc-move-controls button {
+        width: 34px;
+        height: 34px;
+    }
+    .cc-move-count {
+        margin-left: auto;
+    }
+    .report-side-filter {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .report-side-filter .segmented {
+        width: 100%;
+    }
+    .report-side-filter .segmented button {
+        flex: 1;
+        max-width: none;
+    }
+}
+
+@supports (padding: env(safe-area-inset-bottom)) {
+    .cc-main {
+        padding-bottom: calc(24px + env(safe-area-inset-bottom));
+    }
+    .cc-footer {
+        padding-bottom: calc(18px + env(safe-area-inset-bottom));
+    }
+    .cc-topbar-inner {
+        padding-left: max(10px, env(safe-area-inset-left));
+        padding-right: max(10px, env(safe-area-inset-right));
+    }
+}

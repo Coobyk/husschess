@@ -1,5 +1,5 @@
 import { BookOpen, BarChart3, ChevronRight, Sparkles, Target } from "./icons";
-import type { GameData, GameReport, Classification } from "../types";
+import type { GameData, GameReport, Classification, Color } from "../types";
 import { CLASSIFICATION_META, CLASSIFICATION_ORDER } from "../lib/classifications";
 import { explainMove, getKeyMoments } from "../lib/analysis";
 import { ClassificationIcon } from "./ClassificationIcon";
@@ -13,6 +13,8 @@ interface Props {
     explainBlunders: boolean;
     explainBrilliants: boolean;
     engineName: string;
+    sideFilter: "both" | Color;
+    onSideFilterChange: (side: "both" | Color) => void;
 }
 
 function accuracyTone(acc: number): string {
@@ -68,7 +70,17 @@ function CountGrid({
     );
 }
 
-export function ReportPanel({ game, report, currentPly, onSelectPly, explainBlunders, explainBrilliants, engineName }: Props) {
+export function ReportPanel({
+    game,
+    report,
+    currentPly,
+    onSelectPly,
+    explainBlunders,
+    explainBrilliants,
+    engineName,
+    sideFilter,
+    onSideFilterChange
+}: Props) {
     if (!report) {
         return (
             <div className="report-empty">
@@ -85,7 +97,7 @@ export function ReportPanel({ game, report, currentPly, onSelectPly, explainBlun
         );
     }
 
-    const keyMoments = getKeyMoments(report);
+    const keyMoments = getKeyMoments(report, sideFilter === "both" ? undefined : sideFilter);
     const whiteAcc = report.accuracy.white;
     const blackAcc = report.accuracy.black;
     const totalMoves = game.moves.length;
@@ -128,6 +140,31 @@ export function ReportPanel({ game, report, currentPly, onSelectPly, explainBlun
                 </div>
             </div>
 
+            <div className="report-side-filter">
+                <span className="muted small">Show moves for</span>
+                <div className="segmented">
+                    <button type="button" className={sideFilter === "both" ? "active" : ""} onClick={() => onSideFilterChange("both")}>
+                        Both
+                    </button>
+                    <button
+                        type="button"
+                        className={sideFilter === "w" ? "active" : ""}
+                        onClick={() => onSideFilterChange("w")}
+                        title={playerName(game, "w")}
+                    >
+                        {playerName(game, "w")}
+                    </button>
+                    <button
+                        type="button"
+                        className={sideFilter === "b" ? "active" : ""}
+                        onClick={() => onSideFilterChange("b")}
+                        title={playerName(game, "b")}
+                    >
+                        {playerName(game, "b")}
+                    </button>
+                </div>
+            </div>
+
             {report.opening && (
                 <div className="opening-card">
                     <div className="opening-icon">
@@ -145,8 +182,12 @@ export function ReportPanel({ game, report, currentPly, onSelectPly, explainBlun
                     <Sparkles size={15} /> Move classification
                 </div>
                 <div className="count-grid">
-                    <CountGrid counts={report.counts.white} label={playerName(game, "w")} color="w" />
-                    <CountGrid counts={report.counts.black} label={playerName(game, "b")} color="b" />
+                    {sideFilter !== "b" && (
+                        <CountGrid counts={report.counts.white} label={playerName(game, "w")} color="w" />
+                    )}
+                    {sideFilter !== "w" && (
+                        <CountGrid counts={report.counts.black} label={playerName(game, "b")} color="b" />
+                    )}
                 </div>
             </div>
 

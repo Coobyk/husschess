@@ -134,6 +134,7 @@ function classifyMove(
 
     return {
         moveIndex,
+        color: mover,
         classification,
         accuracy,
         loss,
@@ -301,12 +302,13 @@ export function explainMove(game: GameData, analysis: MoveAnalysis): MoveExplana
     return null;
 }
 
-export function getKeyMoments(report: GameReport): MoveAnalysis[] {
-    const losses = report.moves
+export function getKeyMoments(report: GameReport, side?: Color): MoveAnalysis[] {
+    const pool = side ? report.moves.filter((m) => m.color === side) : report.moves;
+    const losses = pool
         .filter((m) => m.loss >= 10 && m.classification !== "book" && m.classification !== "forced")
         .sort((a, b) => b.loss - a.loss)
         .slice(0, 6);
-    const brilliants = report.moves.filter((m) => m.classification === "brilliant").slice(0, 3);
+    const brilliants = pool.filter((m) => m.classification === "brilliant").slice(0, 3);
     const picked = new Set(losses.map((m) => m.moveIndex));
     const all = [...losses, ...brilliants.filter((m) => !picked.has(m.moveIndex))];
     return all.sort((a, b) => a.moveIndex - b.moveIndex);

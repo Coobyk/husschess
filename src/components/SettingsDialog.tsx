@@ -92,6 +92,24 @@ export function SettingsDialog({ open, settings, engineInfo, onChange, onClose }
                             onChange={(v) => onChange({ animation: v })}
                         />
                         <ToggleRow
+                            label="Evaluation bar"
+                            description="Show the white/black advantage bar beside the board"
+                            checked={settings.showEvalBar}
+                            onChange={(v) => onChange({ showEvalBar: v })}
+                        />
+                        <ToggleRow
+                            label="Best-move arrow"
+                            description="Draw the engine's top move on the board"
+                            checked={settings.showBestArrow}
+                            onChange={(v) => onChange({ showBestArrow: v })}
+                        />
+                        <ToggleRow
+                            label="Move badges"
+                            description="Show the classification badge on the destination square"
+                            checked={settings.showMoveBadges}
+                            onChange={(v) => onChange({ showMoveBadges: v })}
+                        />
+                        <ToggleRow
                             label="Sound effects"
                             icon={<Volume2 size={14} />}
                             checked={settings.sound}

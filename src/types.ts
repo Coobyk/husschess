@@ -66,6 +66,7 @@ export interface PositionEval {
 
 export interface MoveAnalysis {
     moveIndex: number;
+    color?: Color;
     classification: Classification;
     /** Accuracy percentage for the move (0..100). */
     accuracy: number;
@@ -95,6 +96,9 @@ export interface Settings {
     showLegal: boolean;
     animation: boolean;
     sound: boolean;
+    showEvalBar: boolean;
+    showBestArrow: boolean;
+    showMoveBadges: boolean;
     engineEnabled: boolean;
     engineDepth: number;
     engineLines: number;

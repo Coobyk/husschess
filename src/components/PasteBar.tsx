@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link2, Loader2, User } from "./icons";
+import { Clipboard, Link2, Loader2, User } from "./icons";
 import type { GameData } from "../types";
 import { gameFromPgn, normalizeFenInput } from "../lib/chessUtils";
 
@@ -167,6 +167,21 @@ export function PasteBar({ onLoadGame, onLoadFen }: Props) {
         }
     };
 
+    const pasteFromClipboard = async () => {
+        try {
+            const text = (await navigator.clipboard.readText()).trim();
+            if (!text) {
+                setError("Your clipboard is empty.");
+                return;
+            }
+            setValue(text);
+            setError(null);
+            await submit(text);
+        } catch {
+            setError("Your browser blocked clipboard access — paste manually instead.");
+        }
+    };
+
     return (
         <div className="analyze-bar">
             <form
@@ -196,6 +211,17 @@ export function PasteBar({ onLoadGame, onLoadFen }: Props) {
                         void submit(pasted);
                     }}
                 />
+                {!value.trim() && !busy && (
+                    <button
+                        type="button"
+                        className="analyze-paste"
+                        onClick={() => void pasteFromClipboard()}
+                        title="Paste from clipboard"
+                        aria-label="Paste from clipboard"
+                    >
+                        <Clipboard size={16} />
+                    </button>
+                )}
                 <button type="submit" className="analyze-submit" disabled={busy || !value.trim()}>
                     {busy ? <Loader2 size={16} className="spin" /> : null}
                     {busy ? "Loading…" : "Analyse"}

@@ -7,7 +7,7 @@ import {
     Sparkles,
     X
 } from "./icons";
-import type { EngineLine, GameData, GameReport } from "../types";
+import type { Color, EngineLine, GameData, GameReport } from "../types";
 import type { EngineInfo } from "../lib/engine";
 import { formatEval } from "../lib/chessUtils";
 import { EnginePanel } from "./EnginePanel";
@@ -51,6 +51,8 @@ interface Props {
     reviewError: string | null;
     onStartReview: () => void;
     onCancelReview: () => void;
+    sideFilter: "both" | Color;
+    onSideFilterChange: (side: "both" | Color) => void;
 }
 
 export function ReviewProgressBar({ progress, onCancel }: { progress: ReviewProgress; onCancel: () => void }) {
@@ -120,7 +122,9 @@ export function AnalysisPanel(props: Props) {
         reviewRunning,
         reviewError,
         onStartReview,
-        onCancelReview
+        onCancelReview,
+        sideFilter,
+        onSideFilterChange
     } = props;
 
     const enginePanel = (
@@ -152,6 +156,8 @@ export function AnalysisPanel(props: Props) {
                     explainBlunders={explainBlunders}
                     explainBrilliants={explainBrilliants}
                     engineName={engineInfo?.name || "Stockfish"}
+                    sideFilter={sideFilter}
+                    onSideFilterChange={onSideFilterChange}
                 />
             )}
             {panelTab === "moves" && <MoveList game={game} ply={ply} report={report} onSelectPly={onSelectPly} />}

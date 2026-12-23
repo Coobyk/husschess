@@ -1,7 +1,7 @@
 // Small Stockfish HTTP/SSE service for Husschess.
 // Runs on the VPS, exposed privately to the Cloudflare Worker via Tailscale Funnel.
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { availableParallelism } from "node:os";
 import { Chess } from "chess.js";
@@ -31,6 +31,85 @@ const REQUEST_LOG = process.env.REQUEST_LOG !== "0";
 function log(...args) {
     if (REQUEST_LOG) console.log(new Date().toISOString(), ...args);
 }
+
+// Evaluations are kept in memory and appended to a file so a restart does not
+// throw away the whole book of positions a user (or the site) has already read.
+const CACHE_MAX = Math.max(100, Number(process.env.CACHE_MAX || 20000));
+const CACHE_FILE =
+    process.env.CACHE_FILE ??
+    ["/home/servitrum/.local/share/husschess", "/tmp"].map((dir) => `${dir}/engine-cache.jsonl`).find((file) => {
+        try {
+            return existsSync(file) || existsSync(file.slice(0, file.lastIndexOf("/")));
+        } catch {
+            return false;
+        }
+    });
+const cache = new Map();
+
+function cacheKey(fen, depth, multipv) {
+    return `${fen}|${depth}|${multipv}`;
+}
+
+function cacheGet(fen, depth, multipv) {
+    const key = cacheKey(fen, depth, multipv);
+    const hit = cache.get(key);
+    if (!hit) return null;
+    if (!Array.isArray(hit.lines) || hit.lines.length < multipv || (hit.depth ?? 0) < depth) return null;
+    // Refresh recency so the oldest untouched positions are the ones dropped first.
+    cache.delete(key);
+    cache.set(key, hit);
+    return hit;
+}
+
+function cacheSet(fen, depth, multipv, result) {
+    if (!result || !Array.isArray(result.lines) || !result.lines.length) return;
+    const key = cacheKey(fen, depth, multipv);
+    cache.delete(key);
+    cache.set(key, result);
+    while (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
+    if (!CACHE_FILE) return;
+    try {
+        appendFileSync(CACHE_FILE, `${JSON.stringify({ k: key, r: result })}\n`);
+    } catch {
+        // A full or read-only disk must never break analysis.
+    }
+}
+
+function loadCache() {
+    if (!CACHE_FILE || !existsSync(CACHE_FILE)) return;
+    try {
+        const lines = readFileSync(CACHE_FILE, "utf8").split("\n");
+        for (const line of lines) {
+            if (!line) continue;
+            try {
+                const entry = JSON.parse(line);
+                if (typeof entry?.k === "string" && entry.r && Array.isArray(entry.r.lines)) {
+                    cache.delete(entry.k);
+                    cache.set(entry.k, entry.r);
+                }
+            } catch {
+                // skip a torn line
+            }
+        }
+        while (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
+    } catch {
+        // start with an empty cache if the file cannot be read
+    }
+}
+
+function compactCacheFile() {
+    if (!CACHE_FILE) return;
+    try {
+        if (existsSync(CACHE_FILE) && readFileSync(CACHE_FILE, "utf8").length > 32 * 1024 * 1024) {
+            writeFileSync(CACHE_FILE, [...cache.entries()].map(([k, r]) => JSON.stringify({ k, r })).join("\n") + "\n");
+        }
+    } catch {
+        // ignore
+    }
+}
+
+loadCache();
+compactCacheFile();
 
 if (!ENGINE_PATH) {
     console.error("No Stockfish binary found. Set STOCKFISH_PATH.");
@@ -475,7 +554,7 @@ const server = createServer(async (req, res) => {
     if (url.pathname === "/health" || url.pathname === "/") {
         try {
             const info = await pool.info();
-            sendJson(res, 200, info);
+            sendJson(res, 200, { ...info, cacheEntries: cache.size });
         } catch (err) {
             sendJson(res, 500, { ok: false, error: err.message });
         }
@@ -517,11 +596,18 @@ const server = createServer(async (req, res) => {
         log(`[batch] start ${batch.depth}/${batch.multipv} positions=${batch.items.length} pool=${POOL_SIZE}×${BATCH_THREADS}`);
         await pool.initializing;
 
+        let hits = 0;
         try {
             await Promise.all(
                 batch.items.map(async (item, index) => {
                     if (item.error) {
                         emit("result", { index, result: null, error: item.error });
+                        return;
+                    }
+                    const cached = cacheGet(item.fen, batch.depth, batch.multipv);
+                    if (cached) {
+                        hits++;
+                        emit("result", { index, result: cached, cached: true });
                         return;
                     }
                     try {
@@ -535,6 +621,7 @@ const server = createServer(async (req, res) => {
                             },
                             controller.signal
                         );
+                        cacheSet(item.fen, batch.depth, batch.multipv, result);
                         emit("result", { index, result });
                     } catch (err) {
                         emit("result", { index, result: null, error: err.message || "Analysis failed" });
@@ -542,8 +629,8 @@ const server = createServer(async (req, res) => {
                 })
             );
             if (!closed) {
-                log(`[batch] done in ${Date.now() - startedAt}ms (${batch.items.length} positions)`);
-                emit("done", { elapsedMs: Date.now() - startedAt });
+                log(`[batch] done in ${Date.now() - startedAt}ms (${batch.items.length} positions, ${hits} cached)`);
+                emit("done", { elapsedMs: Date.now() - startedAt, cached: hits });
             }
         } finally {
             finished = true;
@@ -571,6 +658,29 @@ const server = createServer(async (req, res) => {
     let finished = false;
     const startedAt = Date.now();
     const reqTag = `${parsed.depth}/${parsed.multipv}${parsed.stream ? "/sse" : ""} busy=${pool.inFlight} queued=${pool.pending}`;
+
+    // A position already analysed at this depth is returned without touching the engine.
+    const cached = parsed.movetime ? null : cacheGet(parsed.fen, parsed.depth, parsed.multipv);
+    if (cached) {
+        log(`[req] cache hit ${reqTag} ${parsed.fen.slice(0, 48)}`);
+        if (parsed.stream) {
+            res.writeHead(200, {
+                "Content-Type": "text/event-stream; charset=utf-8",
+                "Cache-Control": "no-cache, no-transform",
+                Connection: "keep-alive",
+                "X-Accel-Buffering": "no",
+                ...CORS
+            });
+            res.write(`: husschess engine (cache)\n\n`);
+            res.write(`event: lines\ndata: ${JSON.stringify(cached.lines)}\n\n`);
+            res.write(`event: final\ndata: ${JSON.stringify(cached)}\n\n`);
+        } else {
+            sendJson(res, 200, cached);
+        }
+        res.end();
+        return;
+    }
+
     log(`[req] start ${reqTag} ${parsed.fen.slice(0, 48)}`);
     res.on("close", () => {
         if (!finished) {
@@ -611,6 +721,7 @@ const server = createServer(async (req, res) => {
             controller.signal
         );
         finished = true;
+        if (!parsed.movetime) cacheSet(parsed.fen, parsed.depth, parsed.multipv, result);
         log(`[req] done in ${Date.now() - startedAt}ms (${reqTag}) depth=${result.depth} lines=${result.lines.length}`);
         if (parsed.stream) {
             if (!res.writableEnded) {

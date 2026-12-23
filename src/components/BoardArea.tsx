@@ -8,7 +8,8 @@ import {
     FlipVertical2,
     ListOrdered,
     Pause,
-    Play
+    Play,
+    Sparkles
 } from "./icons";
 import type { Classification, Color } from "../types";
 import { Board } from "./Board";
@@ -31,6 +32,7 @@ interface Props {
     showCoords: boolean;
     showLegal: boolean;
     animation: boolean;
+    showEvalBar: boolean;
     onMove: (from: string, to: string, promotion?: string) => boolean;
     onPieceSound: (kind: "move" | "capture" | "castle" | "check") => void;
     evalType: "cp" | "mate";
@@ -51,6 +53,10 @@ interface Props {
     onCopyFen: () => void;
     onCopyPgn: () => void;
     onDownloadPgn: () => void;
+    onPrevKeyMoment: () => void;
+    onNextKeyMoment: () => void;
+    hasPrevKeyMoment: boolean;
+    hasNextKeyMoment: boolean;
 }
 
 function CapturedPieces({ captured, color, material }: { captured: string[]; color: Color; material: number }) {
@@ -108,6 +114,7 @@ export function BoardArea(props: Props) {
         showCoords,
         showLegal,
         animation,
+        showEvalBar,
         onMove,
         onPieceSound,
         evalType,
@@ -127,7 +134,11 @@ export function BoardArea(props: Props) {
         onFlip,
         onCopyFen,
         onCopyPgn,
-        onDownloadPgn
+        onDownloadPgn,
+        onPrevKeyMoment,
+        onNextKeyMoment,
+        hasPrevKeyMoment,
+        hasNextKeyMoment
     } = props;
 
     const board = (
@@ -150,8 +161,8 @@ export function BoardArea(props: Props) {
     return (
         <div className="cc-board-area">
             <ChesscomPlayer player={topPlayer} active={turn === topPlayer.color} />
-            <div className="cc-board-row">
-                <EvalBar type={evalType} whiteScore={evalScore} orientation={orientation} />
+            <div className={`cc-board-row${showEvalBar ? "" : " no-eval"}`}>
+                {showEvalBar && <EvalBar type={evalType} whiteScore={evalScore} orientation={orientation} />}
                 {board}
             </div>
             <ChesscomPlayer player={bottomPlayer} active={turn === bottomPlayer.color} check={inCheck} />
@@ -168,6 +179,25 @@ export function BoardArea(props: Props) {
                     </button>
                     <button type="button" onClick={onLast} disabled={ply >= totalMoves} title="Last move (End)" aria-label="Last move">
                         <ChevronLast size={18} />
+                    </button>
+                    <span className="cc-controls-divider" />
+                    <button
+                        type="button"
+                        onClick={onPrevKeyMoment}
+                        disabled={!hasPrevKeyMoment}
+                        title="Previous key moment ([)"
+                        aria-label="Previous key moment"
+                    >
+                        <Sparkles size={17} />
+                    </button>
+                    <button
+                        type="button"
+                        onClick={onNextKeyMoment}
+                        disabled={!hasNextKeyMoment}
+                        title="Next key moment (])"
+                        aria-label="Next key moment"
+                    >
+                        <Sparkles size={17} />
                     </button>
                     <span className="cc-controls-divider" />
                     <button

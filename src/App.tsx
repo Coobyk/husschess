@@ -13,16 +13,19 @@ import {
     normalizeFenInput,
     sideToMove
 } from "./lib/chessUtils";
-import { buildReport, positionKey } from "./lib/analysis";
+import { buildReport, getKeyMoments, positionKey } from "./lib/analysis";
+import { buildAnnotatedPgn } from "./lib/annotatedPgn";
 import { RemoteEngine, analyzeBatch, type EngineInfo } from "./lib/engine";
 import { fetchCloudEval, peekCloudEval, type CloudEvalResult } from "./lib/cloudEval";
 import { playSound } from "./lib/sound";
 import { readGameFromUrl, syncGameUrl } from "./lib/gameUrl";
+import { getCachedReview, putCachedReview } from "./lib/reviewCache";
 import { BoardArea } from "./components/BoardArea";
 import { AnalysisPanel, ReviewProgressBar, type PanelTab, type ReviewProgress } from "./components/AnalysisPanel";
 import { ChesscomHeader } from "./components/ChesscomHeader";
 import { PasteBar } from "./components/PasteBar";
 import { SettingsDialog } from "./components/SettingsDialog";
+import { ShortcutsDialog } from "./components/ShortcutsDialog";
 
 const SETTINGS_KEY = "husschess:settings:v2";
 const LEGACY_SETTINGS_KEY = "husschess:settings:v1";
@@ -35,6 +38,9 @@ const DEFAULT_SETTINGS: Settings = {
     showLegal: true,
     animation: true,
     sound: true,
+    showEvalBar: true,
+    showBestArrow: true,
+    showMoveBadges: true,
     engineEnabled: true,
     engineDepth: 16,
     engineLines: 2,
@@ -101,6 +107,8 @@ export default function App() {
     const [reviewError, setReviewError] = useState<string | null>(null);
     const [autoReplay, setAutoReplay] = useState(false);
     const [settingsOpen, setSettingsOpen] = useState(false);
+    const [shortcutsOpen, setShortcutsOpen] = useState(false);
+    const [sideFilter, setSideFilter] = useState<"both" | Color>("both");
     const [toast, setToast] = useState<string | null>(null);
     const [copiedFen, setCopiedFen] = useState(false);
 
@@ -293,6 +301,15 @@ export default function App() {
         setReviewProgress(null);
     }, []);
 
+    const applyReport = useCallback((rep: GameReport) => {
+        for (const [key, pos] of Object.entries(rep.positions)) {
+            evalCacheRef.current.set(`${key}|${rep.depth}|2`, pos);
+        }
+        setReport(rep);
+        setReviewError(null);
+        setPanelTab("report");
+    }, []);
+
     const startReview = useCallback(
         (targetGame: GameData, depthOverride?: number) => {
             if (!targetGame.moves.length) {
@@ -319,6 +336,21 @@ export default function App() {
             reviewEngineRef.current = engine;
 
             (async () => {
+                // A report computed earlier in this browser loads instantly, even offline.
+                const browserCached = await getCachedReview(targetGame.pgn, depth);
+                if (gen !== reviewGenRef.current) return;
+                if (browserCached) {
+                    applyReport(browserCached);
+                    setReviewRunning(false);
+                    setReviewProgress(null);
+                    controller.abort();
+                    if (reviewAbortRef.current === controller) reviewAbortRef.current = null;
+                    engine.destroy();
+                    if (reviewEngineRef.current === engine) reviewEngineRef.current = null;
+                    playSound("notify", settings.sound);
+                    return;
+                }
+
                 const fens = [targetGame.startFen, ...targetGame.moves.map((m) => m.fenAfter)];
                 const positions: Record<string, PositionEval> = {};
                 const keysInOrder = fens.map(positionKey);
@@ -443,6 +475,7 @@ export default function App() {
                     if (gen === reviewGenRef.current) {
                         const rep = buildReport(targetGame, positions, depth);
                         setReport(rep);
+                        void putCachedReview(targetGame.pgn, depth, rep);
                         playSound("notify", settings.sound);
                     }
                 } catch (err) {
@@ -461,7 +494,7 @@ export default function App() {
                 }
             })();
         },
-        [settings.reviewDepth, settings.sound, showToast]
+        [settings.reviewDepth, settings.sound, showToast, applyReport]
     );
 
     const replaceGame = useCallback(
@@ -577,6 +610,20 @@ export default function App() {
         [game.moves.length]
     );
 
+    const keyMomentPlies = useMemo(() => {
+        if (!report) return [];
+        return getKeyMoments(report, sideFilter === "both" ? undefined : sideFilter).map((m) => m.moveIndex + 1);
+    }, [report, sideFilter]);
+
+    const prevKeyMomentPly = useMemo(() => {
+        for (let i = keyMomentPlies.length - 1; i >= 0; i--) {
+            if (keyMomentPlies[i] < ply) return keyMomentPlies[i];
+        }
+        return null;
+    }, [keyMomentPlies, ply]);
+
+    const nextKeyMomentPly = useMemo(() => keyMomentPlies.find((p) => p > ply) ?? null, [keyMomentPlies, ply]);
+
     const appendMove = useCallback(
         (from: string, to: string, promotion?: string): boolean => {
             const before = currentFen;
@@ -654,7 +701,7 @@ export default function App() {
         const onKey = (e: KeyboardEvent) => {
             const target = e.target as HTMLElement | null;
             if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) return;
-            if (settingsOpen) return;
+            if (settingsOpen || shortcutsOpen) return;
             switch (e.key) {
                 case "ArrowLeft":
                     e.preventDefault();
@@ -672,6 +719,36 @@ export default function App() {
                     e.preventDefault();
                     goToPly(game.moves.length);
                     break;
+                case "[":
+                    e.preventDefault();
+                    if (prevKeyMomentPly !== null) goToPly(prevKeyMomentPly);
+                    break;
+                case "]":
+                    e.preventDefault();
+                    if (nextKeyMomentPly !== null) goToPly(nextKeyMomentPly);
+                    break;
+                case " ":
+                    e.preventDefault();
+                    if (game.moves.length) {
+                        if (autoReplay) setAutoReplay(false);
+                        else {
+                            if (ply >= game.moves.length) setPly(0);
+                            setAutoReplay(true);
+                        }
+                    }
+                    break;
+                case "?":
+                    e.preventDefault();
+                    setShortcutsOpen(true);
+                    break;
+                case "c":
+                    e.preventDefault();
+                    void copyFen();
+                    break;
+                case "C":
+                    e.preventDefault();
+                    void copyPgn();
+                    break;
                 case "f":
                 case "F":
                     setOrientation((o) => (o === "w" ? "b" : "w"));
@@ -682,9 +759,10 @@ export default function App() {
         };
         window.addEventListener("keydown", onKey);
         return () => window.removeEventListener("keydown", onKey);
-    }, [ply, game.moves.length, goToPly, settingsOpen]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [ply, game.moves.length, goToPly, settingsOpen, shortcutsOpen, prevKeyMomentPly, nextKeyMomentPly, autoReplay]);
 
-    const copyFen = async () => {
+    async function copyFen() {
         try {
             await navigator.clipboard.writeText(currentFen);
             setCopiedFen(true);
@@ -693,24 +771,25 @@ export default function App() {
         } catch {
             showToast("Couldn't copy FEN");
         }
-    };
+    }
 
-    const copyPgn = async () => {
+    async function copyPgn() {
         try {
             await navigator.clipboard.writeText(game.pgn);
             showToast("PGN copied to clipboard");
         } catch {
             showToast("Couldn't copy PGN");
         }
-    };
+    }
 
     const downloadPgn = () => {
         try {
-            const blob = new Blob([game.pgn], { type: "application/x-chess-pgn" });
+            const annotated = report ? buildAnnotatedPgn(game, report) : game.pgn;
+            const blob = new Blob([annotated], { type: "application/x-chess-pgn" });
             const url = URL.createObjectURL(blob);
             const a = document.createElement("a");
             a.href = url;
-            a.download = "husschess-game.pgn";
+            a.download = report ? "husschess-game-annotated.pgn" : "husschess-game.pgn";
             document.body.appendChild(a);
             a.click();
             a.remove();
@@ -748,11 +827,11 @@ export default function App() {
     const evalScore = evalTop?.whiteScore ?? 0;
 
     const bestArrow = useMemo(() => {
-        if (!settings.engineEnabled || reviewRunning || !liveTop) return null;
+        if (!settings.engineEnabled || !settings.showBestArrow || reviewRunning || !liveTop) return null;
         const uci = liveTop.pv[0];
         if (!uci || uci.length < 4) return null;
         return { from: uci.slice(0, 2), to: uci.slice(2, 4), color: "#f6c343" };
-    }, [settings.engineEnabled, reviewRunning, liveTop]);
+    }, [settings.engineEnabled, settings.showBestArrow, reviewRunning, liveTop]);
 
     const openingName = useMemo(() => {
         if (lookupOpening(currentFen)) {
@@ -763,12 +842,13 @@ export default function App() {
     }, [currentFen, game]);
 
     const classificationMark = useMemo(() => {
-        if (!report || ply === 0) return null;
+        if (!report || ply === 0 || !settings.showMoveBadges) return null;
         const analysis = report.moves[ply - 1];
         if (!analysis) return null;
+        if (sideFilter !== "both" && currentMove && currentMove.color !== sideFilter) return null;
         if (analysis.classification === "book" || analysis.classification === "forced") return null;
         return { square: currentMove!.to, classification: analysis.classification };
-    }, [report, ply, currentMove]);
+    }, [report, ply, currentMove, settings.showMoveBadges, sideFilter]);
 
     const turn = sideToMove(currentFen);
     const inCheck = useMemo(() => {
@@ -817,6 +897,7 @@ export default function App() {
                         showCoords={settings.showCoords}
                         showLegal={settings.showLegal}
                         animation={settings.animation}
+                        showEvalBar={settings.showEvalBar}
                         onMove={appendMove}
                         onPieceSound={(kind) => playSound(kind, settings.sound)}
                         evalType={evalType}
@@ -844,6 +925,14 @@ export default function App() {
                         onCopyFen={copyFen}
                         onCopyPgn={copyPgn}
                         onDownloadPgn={downloadPgn}
+                        onPrevKeyMoment={() => {
+                            if (prevKeyMomentPly !== null) goToPly(prevKeyMomentPly);
+                        }}
+                        onNextKeyMoment={() => {
+                            if (nextKeyMomentPly !== null) goToPly(nextKeyMomentPly);
+                        }}
+                        hasPrevKeyMoment={prevKeyMomentPly !== null}
+                        hasNextKeyMoment={nextKeyMomentPly !== null}
                     />
 
                     <AnalysisPanel
@@ -874,6 +963,8 @@ export default function App() {
                         reviewError={reviewError}
                         onStartReview={() => startReview(game)}
                         onCancelReview={cancelReview}
+                        sideFilter={sideFilter}
+                        onSideFilterChange={setSideFilter}
                     />
                 </div>
                 )}
@@ -889,12 +980,13 @@ export default function App() {
                         running on the VPS.
                     </span>
                     <span className="footer-hint">
-                        <kbd>←</kbd> <kbd>→</kbd> navigate · <kbd>F</kbd> flip board
+                        <kbd>←</kbd> <kbd>→</kbd> navigate · <kbd>F</kbd> flip board · <kbd>?</kbd> shortcuts
                     </span>
                 </div>
             </footer>
 
             <SettingsDialog open={settingsOpen} settings={settings} engineInfo={engineInfo} onChange={updateSettings} onClose={() => setSettingsOpen(false)} />
+            <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
 
             {toast && <div className="toast">{toast}</div>}
             {reviewRunning && panelTab !== "report" && (
