@@ -1,7 +1,7 @@
 import { BookOpen, BarChart3, ChevronRight, Sparkles, Target } from "lucide-react";
 import type { GameData, GameReport, Classification } from "../types";
 import { CLASSIFICATION_META, CLASSIFICATION_ORDER } from "../lib/classifications";
-import { getKeyMoments } from "../lib/analysis";
+import { explainLosingMove, getKeyMoments } from "../lib/analysis";
 import { ClassificationIcon } from "./ClassificationIcon";
 import { EvalGraph } from "./EvalGraph";
 
@@ -165,6 +165,7 @@ export function ReportPanel({ game, report, currentPly, onSelectPly }: Props) {
                         {keyMoments.map((m) => {
                             const move = game.moves[m.moveIndex];
                             const moveLabel = `${move.moveNumber}${move.color === "w" ? "." : "…"} ${m.playedSan}`;
+                            const why = explainLosingMove(game, m);
                             return (
                                 <button
                                     type="button"
@@ -179,6 +180,7 @@ export function ReportPanel({ game, report, currentPly, onSelectPly }: Props) {
                                             {CLASSIFICATION_META[m.classification].label} · −{m.loss.toFixed(1)}% win probability lost
                                             {m.bestSan && m.bestSan !== m.playedSan ? ` · best was ${m.bestSan}` : ""}
                                         </span>
+                                        {why && <span className="key-moment-why">{why}</span>}
                                     </span>
                                     <ChevronRight size={16} className="key-moment-arrow" />
                                 </button>

@@ -3,6 +3,7 @@ import type { Classification, Color, EngineLine, GameData, GameReport, MoveAnaly
 import {
     PIECE_VALUES,
     START_FEN,
+    formatEval,
     evalValueWhite,
     legalMovesFrom,
     lookupOpening,
@@ -190,6 +191,48 @@ export function buildReport(
 }
 
 /** Pick the key moments for the report summary (worst moves first). */
+/**
+ * Plain-language reason for a losing move: how far the evaluation fell and what
+ * the opponent gets to play instead.
+ */
+export function explainLosingMove(game: GameData, analysis: MoveAnalysis): string | null {
+    if (analysis.classification !== "blunder" && analysis.classification !== "mistake") return null;
+    const move = game.moves[analysis.moveIndex];
+    if (!move) return null;
+
+    const before = analysis.evalBefore;
+    const after = analysis.evalAfter;
+    const parts: string[] = [];
+
+    if (before && after) {
+        parts.push(
+            `Eval (White's view) goes ${formatEval(before.whiteType, before.whiteScore)} → ${formatEval(after.whiteType, after.whiteScore)}.`
+        );
+        if (before.whiteType === "cp" && after.whiteType === "cp") {
+            const swing = Math.abs(before.whiteScore - after.whiteScore) / 100;
+            if (swing >= 1) {
+                parts.push(`About ${swing.toFixed(1)} pawn${swing >= 2 ? "s" : ""} thrown away.`);
+            }
+        } else if (after.whiteType === "mate") {
+            parts.push(`That walks into a forced mate in ${Math.abs(after.whiteScore)}.`);
+        }
+    } else if (after) {
+        parts.push(`The evaluation falls to ${formatEval(after.whiteType, after.whiteScore)}.`);
+    }
+
+    const replyUci = after?.pv?.[0];
+    if (replyUci) {
+        const replySan = uciToSan(move.fenAfter, replyUci);
+        if (replySan) {
+            const opponent = move.color === "w" ? "Black" : "White";
+            const number = move.color === "w" ? `${move.moveNumber}…` : `${move.moveNumber + 1}.`;
+            parts.push(`${opponent} now plays ${number} ${replySan}.`);
+        }
+    }
+
+    return parts.length ? parts.join(" ") : null;
+}
+
 export function getKeyMoments(report: GameReport): MoveAnalysis[] {
     return [...report.moves]
         .filter((m) => m.loss >= 5 && m.classification !== "book" && m.classification !== "forced")

@@ -9,7 +9,8 @@ a PGN or a FEN and the review starts by itself. No account and no analysis quota
 
 - **Game review** — analyse every position with Stockfish and get accuracy scores, move classifications
   (Brilliant, Great, Best, Excellent, Good, Inaccuracy, Mistake, Blunder, Book, Forced), an evaluation graph and
-  key moments.
+  key moments. Mistakes and blunders come with a plain-language reason: the eval swing, how much material the
+  move gives away, and the reply it allows.
 - **Live engine** — the VPS Stockfish pool evaluates the current position with MultiPV (1–3 lines), adjustable
   depth, principal variations and a best-move arrow. Live updates stream over Server-Sent Events.
 - **Board interaction** — drag or click pieces, legal-move highlights, promotion picker, board flip, keyboard

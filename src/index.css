@@ -1914,6 +1914,12 @@ input[type="range"]::-moz-range-thumb {
     overflow: hidden;
     text-overflow: ellipsis;
 }
+.key-moment-why {
+    font-size: 11.5px;
+    line-height: 1.4;
+    color: #b9b5b1;
+    white-space: normal;
+}
 .key-moment-arrow {
     color: var(--text-muted);
     flex-shrink: 0;
